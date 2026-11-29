@@ -197,6 +197,111 @@ def _find_cache_dir():
             default = os.path.join(os.getcwd(), 'registry', 'cache')
             os.makedirs(default, exist_ok=True)
             return default
+LIBS_DIR = _find_libs_dir()
+REGISTRY_DIR = _find_registry_dir()
+CACHE_DIR = _find_cache_dir()
+LOCAL_INDEX_PATH = os.path.join(REGISTRY_DIR, 'local_index.json')
+
+def _ensure_dirs():
+    """Crée les dossiers nécessaires s'ils n'existent pas."""
+    global LIBS_DIR, REGISTRY_DIR, CACHE_DIR
+    
+    try:
+        os.makedirs(LIBS_DIR, exist_ok=True)
+    except PermissionError:
+        # Fallback vers le dossier courant
+        fallback = os.path.join(os.getcwd(), 'libs')
+        os.makedirs(fallback, exist_ok=True)
+        LIBS_DIR = fallback
+        print(f"[liblista] ⚠️ Utilisation du dossier fallback pour libs: {LIBS_DIR}")
+    
+    try:
+        os.makedirs(REGISTRY_DIR, exist_ok=True)
+    except PermissionError:
+        fallback = os.path.join(os.getcwd(), 'registry')
+        os.makedirs(fallback, exist_ok=True)
+        REGISTRY_DIR = fallback
+        print(f"[liblista] ⚠️ Utilisation du dossier fallback pour registry: {REGISTRY_DIR}")
+    
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+    except PermissionError:
+        fallback = os.path.join(os.getcwd(), 'registry', 'cache')
+        os.makedirs(fallback, exist_ok=True)
+        CACHE_DIR = fallback
+        print(f"[liblista] ⚠️ Utilisation du dossier fallback pour cache: {CACHE_DIR}")
+
+_ensure_dirs()
+
+def _download_json(url, timeout=10):
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'liblista/2.0.0'})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.URLError as e:
+        raise ConnectionError(f"Impossible de joindre {url} : {e}")
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Réponse JSON invalide depuis {url} : {e}")
+
+def _download_file(url, dest_path, timeout=60):
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'liblista/2.0.0'})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            total = int(resp.headers.get('Content-Length', 0))
+            downloaded = 0
+            with open(dest_path, 'wb') as f:
+                while True:
+                    chunk = resp.read(8192)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    downloaded += len(chunk)
+                    if total:
+                        pct = downloaded * 100 // total
+                        print(f"\r  Téléchargement... {pct}%", end='', flush=True)
+            print()
+    except urllib.error.URLError as e:
+        raise ConnectionError(f"Erreur téléchargement {url} : {e}")
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(8192), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+def _load_local_index():
+    if os.path.isfile(LOCAL_INDEX_PATH):
+        try:
+            with open(LOCAL_INDEX_PATH, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return {}
+    return {}
+
+def _save_local_index(index):
+    try:
+        os.makedirs(os.path.dirname(LOCAL_INDEX_PATH), exist_ok=True)
+        with open(LOCAL_INDEX_PATH, 'w', encoding='utf-8') as f:
+            json.dump(index, f, indent=2, ensure_ascii=False)
+    except PermissionError:
+        fallback = os.path.join(os.getcwd(), 'local_index.json')
+        with open(fallback, 'w', encoding='utf-8') as f:
+            json.dump(index, f, indent=2, ensure_ascii=False)
+        print(f"[liblista] Sauvegarde dans le dossier courant: {fallback}")
+
+def _get_installed_manifest(lib_name):
+    mpath = os.path.join(LIBS_DIR, lib_name, 'manifest.json')
+    if os.path.isfile(mpath):
+        try:
+            with open(mpath, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return None
+    return None
+
+def _now():
+    return datetime.now().isoformat(timespec='seconds')
 
 
 
