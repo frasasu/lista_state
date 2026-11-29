@@ -122,6 +122,83 @@ def _find_libs_dir():
             os.makedirs(default, exist_ok=True)
             return default
 
+def _find_registry_dir():
+    """Trouve le dossier registry/ en fonction de l'environnement."""
+    base = _get_base_dir()
+    
+    candidates = [
+        os.path.join(base, 'registry'),
+        os.path.join(os.getcwd(), 'registry'),
+    ]
+
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'registry'))
+
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'registry'))
+
+        appdata = get_appdata_path()
+        candidates.append(os.path.join(appdata, 'registry'))
+    
+    for candidate in candidates:
+        if os.path.isdir(candidate):
+            return candidate
+
+    default = os.path.join(_get_base_dir(), 'registry')
+    try:
+        os.makedirs(default, exist_ok=True)
+        return default
+    except PermissionError:
+        if getattr(sys, 'frozen', False):
+            appdata = get_appdata_path()
+            default = os.path.join(appdata, 'registry')
+            os.makedirs(default, exist_ok=True)
+            return default
+        else:
+            default = os.path.join(os.getcwd(), 'registry')
+            os.makedirs(default, exist_ok=True)
+            return default
+
+def _find_cache_dir():
+    """Trouve le dossier cache/ en fonction de l'environnement."""
+    base = _get_base_dir()
+    
+    candidates = [
+        os.path.join(base, 'registry', 'cache'),
+        os.path.join(os.getcwd(), 'registry', 'cache'),
+    ]
+    
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'registry', 'cache'))
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'registry', 'cache'))
+        appdata = get_appdata_path()
+        candidates.append(os.path.join(appdata, 'registry', 'cache'))
+    
+    for candidate in candidates:
+        if os.path.isdir(candidate):
+            return candidate
+  
+    default = os.path.join(_get_base_dir(), 'registry', 'cache')
+    try:
+        os.makedirs(default, exist_ok=True)
+        return default
+    except PermissionError:
+        if getattr(sys, 'frozen', False):
+            appdata = get_appdata_path()
+            default = os.path.join(appdata, 'registry', 'cache')
+            os.makedirs(default, exist_ok=True)
+            return default
+        else:
+            default = os.path.join(os.getcwd(), 'registry', 'cache')
+            os.makedirs(default, exist_ok=True)
+            return default
+
+
 
 
    
