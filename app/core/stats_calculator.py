@@ -981,7 +981,7 @@ class StatsCalculator:
         return {
             'w_stat': w_stat,
             'p_value': min(abs(p_value), 1.0)
-        }
+        }     
 
     def _norm_cdf(self, x: float) -> float:
         """Fonction de répartition de la loi normale"""
@@ -1058,7 +1058,7 @@ class StatsCalculator:
         # p-value approximée par la formule de Kolmogorov
         z = ks_stat * math.sqrt(n)
         p_value = 2 * sum((-1)**(k-1) * math.exp(-2 * k**2 * z**2) 
-                          for k in range(1, 10))  # Sommer les 10 premiers termes
+                        for k in range(1, 10))  # Sommer les 10 premiers termes
         p_value = min(p_value, 1.0)
         
         return {
@@ -1111,7 +1111,8 @@ class StatsCalculator:
             'p_value': p_value
         }
 
-    # ========== FONCTIONS D'AGRÉGATION ==========
+    # ========== FONCTIONS D'AGRÉGATION ==========   
+    
 
     def aggregate(self, group_col: str, agg_dict: Dict[str, str]) -> SimpleDataFrame:
         """Agrège les données selon une colonne de groupe"""
@@ -1646,4 +1647,4 @@ class StatsCalculator:
                 result.append((x - median_val) / iqr_val)
             else:
                 result.append(None)
-        return result
+        return result      

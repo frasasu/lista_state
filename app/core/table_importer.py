@@ -18,7 +18,7 @@ class TableImporter:
         file_types = ('Fichier csv(*.csv)', 'Fichier xlsx(*.xlsx)', 'Fichier xls(*.xls)')
 
         file_paths = window.create_file_dialog(
-            self.webview.OPEN_DIALOG,
+            self.webview.OPEN_DIALOG,  
             allow_multiple=False,
             file_types=file_types
         )

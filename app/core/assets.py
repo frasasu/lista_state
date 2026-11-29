@@ -9,7 +9,7 @@ INDEX_HTML =r"""
     * {
     box-sizing: border-box;
     margin: 0;
-    padding: 0;
+    padding: 0;   
 }
 
 body {

@@ -7,7 +7,6 @@ from .simple_dataframe import SimpleDataFrame, to_numeric, is_numeric, ensure_li
 from .stats_calculator import StatsCalculator
 from .vis import Visualizer
 
-
 def convert_to_json_serializable(obj):
     """Convertit les types spéciaux en types Python standards pour JSON"""
     if obj is None:

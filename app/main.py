@@ -9,7 +9,7 @@ from core.executors import evaluate_dsl_code
 import traceback
 from datetime import datetime
 from core import TableImporter
-from core import INDEX_HTML
+from core import INDEX_HTML 
 
 
 def get_base_path():
@@ -25,7 +25,7 @@ class ManagerApp:
         self.base_path = get_base_path()
         self.importer = TableImporter(webview)
 
-    def get_ui_path(self):
+    def get_ui_path(self): 
         """Retourne le chemin vers l'interface HTML"""
         return os.path.join(self.base_path, 'ui', 'index.html')
 
@@ -60,10 +60,10 @@ class ManagerApp:
             return {
                 "success": True,
                 "name": os.path.basename(self.current_file),
-                "data": data
+                "data": data    
             }
         except Exception as e:
-            return {"error": str(e)}
+            return {"error": str(e)} 
 
     def save_as(self, data: Dict[str, Any]):
         """Sauvegarde une session"""
@@ -84,7 +84,7 @@ class ManagerApp:
                 if "settings" in data:
                     z.writestr("settings/config.json", json.dumps(data["settings"]))
 
-            return {"success": True}
+            return {"success": True}     
         except Exception as e:
             return {"error": str(e)}
 
@@ -234,4 +234,4 @@ window = webview.create_window(
 )
 
 if __name__ == '__main__':
-    webview.start()
+    webview.start()    
