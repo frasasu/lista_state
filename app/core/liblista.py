@@ -45,6 +45,25 @@ class MessageCollector:
     
 msg_collector=MessageCollector()
 
+def get_base_path():
+    """
+    Retourne le chemin de base selon l'environnement d'exécution.
+    """
+    if getattr(sys, 'frozen', False):
+        return sys._MEIPASS
+    else:
+        return os.path.dirname(os.path.abspath(__file__))
+
+def get_appdata_path():
+    """
+    Retourne le chemin dans AppData pour les données utilisateur.
+    """
+    if sys.platform == 'win32':
+        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
+        return os.path.join(appdata, 'ListaState')
+    else:
+        return os.path.join(os.path.expanduser('~'), '.local', 'share', 'ListaState')
+
 
    
 
