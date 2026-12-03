@@ -640,7 +640,7 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
     def add_msg(msg_type, content):
         result["messages"].append({"type": msg_type, "content": content})
         msg_collector.add(msg_type, content)
-        
+
     m = _get_installed_manifest(lib_name)
     
     if not m:
@@ -729,5 +729,40 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
         if len(versions) > 5:
             add_msg('info', f"    ... et {len(versions) - 5} autres versions")
         result["info"]["versions"] = versions
+    
+    return result
+def update_library(lib_name: str) -> Dict[str, Any]:
+    """Met à jour une librairie."""
+    return install_library(lib_name, force=True)
+
+def update_all_libraries() -> Dict[str, Any]:
+    """Met à jour toutes les librairies."""
+    result = {"success": True, "messages": [], "updated": []}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    if not os.path.isdir(LIBS_DIR):
+        add_msg('info', "  Aucune librairie installée.")
+        result["success"] = False
+        return result
+    
+    names = []
+    for entry in os.listdir(LIBS_DIR):
+        lib_path = os.path.join(LIBS_DIR, entry)
+        if os.path.isdir(lib_path) and _get_installed_manifest(entry):
+            names.append(entry)
+    
+    if not names:
+        add_msg('info', "  Aucune librairie installée.")
+        return result
+    
+    add_msg('info', f"\n  Mise à jour de {len(names)} librairies...")
+    for i, name in enumerate(names, 1):
+        add_msg('info', f"\n  [{i}/{len(names)}] {name}")
+        lib_result = install_library(name, force=True)
+        if lib_result["success"]:
+            result["updated"].append(name)
     
     return result
