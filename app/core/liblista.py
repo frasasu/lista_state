@@ -348,6 +348,93 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
     add_msg('info', f"📦 Installation de '{lib_name}'...")
     add_msg('info', "  Récupération du registre officiel...")
 
+    dest = os.path.join(LIBS_DIR, lib_name)
+    if os.path.isdir(dest) and not force:
+            add_msg('warning', f"  '{lib_name}' est déjà installée. Utilisez --force pour réinstaller.")
+            result["success"] = False
+            return result
+    try:
+            registry = get_registry()
+            if "error" in registry:
+                add_msg('error', f"  Erreur: {registry['error']}")
+                result["success"] = False
+                return result
+    except Exception as e:
+            add_msg('warning', f"  Hors ligne : {e}")
+            add_msg('info', "  Tentative d'installation depuis le cache local...")
+            return _install_from_cache(lib_name, dest, force)
+    
+    if lib_name not in registry:
+            add_msg('error', f"  Librairie '{lib_name}' introuvable dans le registre.")
+            available = list(registry.keys())
+            if available:
+                add_msg('info', f"  Librairies disponibles : {', '.join(available[:10])}")
+                if len(available) > 10:
+                    add_msg('info', f"  ... et {len(available) - 10} autres")
+            result["success"] = False
+            return result
+    entry = registry[lib_name]
+
+    """ Gestion des versions (format v2.0)"""
+
+    if 'versions' in entry and entry['versions']:
+            published_versions = [v for v in entry['versions'] if v.get('isPublished', True)]
+            if published_versions:
+                latest = published_versions[-1]
+            else:
+                latest = entry['versions'][-1]
+            version = latest.get('version', 'latest')
+            download_url = latest.get('download_url')
+            download_url = f"http://localhost:3000{download_url}"
+            expected_sha = latest.get('sha256')
+            if not download_url:
+                download_url = f"{DOWNLOAD_BASE}/{lib_name}"
+    else:
+            version = entry.get('version', 'latest')
+            download_url = entry.get('download_url')
+            expected_sha = entry.get('sha256')
+            if not download_url:
+                download_url = f"{DOWNLOAD_BASE}/{lib_name}"
+    
+    if download_url and download_url.startswith('/'):
+        base_url = REGISTRY_URL.replace('/api/registry', '')
+        download_url = f"{base_url}{download_url}"
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        zip_path = os.path.join(tmpdir, f'{lib_name}.zip')
+        add_msg('info', f"  URL : {download_url}")
+        
+        try:
+            _download_file(download_url, zip_path)
+        except ConnectionError as e:
+            add_msg('error', f"  {e}")
+            result["success"] = False
+            return result
+
+        if expected_sha:
+            actual_sha = _sha256(zip_path)
+            if actual_sha != expected_sha:
+                add_msg('error', "  Intégrité compromise (sha256 incorrect). Abandon.")
+                result["success"] = False
+                return result
+            add_msg('success', "  Intégrité vérifiée (sha256 OK)")
+
+        extract_dir = os.path.join(tmpdir, 'extracted')
+        with zipfile.ZipFile(zip_path, 'r') as zf:
+            zf.extractall(extract_dir)
+
+        contents = os.listdir(extract_dir)
+        if len(contents) == 1 and os.path.isdir(os.path.join(extract_dir, contents[0])):
+            lib_root = os.path.join(extract_dir, contents[0])
+        else:
+            lib_root = extract_dir
+
+        mpath = os.path.join(lib_root, 'manifest.json')
+        if not os.path.isfile(mpath):
+            add_msg('error', "  manifest.json absent dans l'archive. Archive corrompue ?")
+            result["success"] = False
+            return result
+
 
 
 
