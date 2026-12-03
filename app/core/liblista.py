@@ -304,6 +304,51 @@ def _now():
     return datetime.now().isoformat(timespec='seconds')
 
 
+def get_installed_libs() -> List[str]:
+    """Retourne la liste des librairies installées."""
+    libs = []
+    if os.path.isdir(LIBS_DIR):
+        for entry in os.listdir(LIBS_DIR):
+            if os.path.isdir(os.path.join(LIBS_DIR, entry)):
+                libs.append(entry)
+    return libs
+
+def get_registry() -> Dict[str, Any]:
+    """
+    Récupère le registre des librairies.
+    """
+    try:
+        return _download_json(REGISTRY_URL)
+    except Exception as e:
+        return {"error": str(e)}
+
+def get_registry_stats() -> Dict[str, Any]:
+    """Récupère les statistiques du registre."""
+    try:
+        return _download_json(f"{REGISTRY_URL}/stats")
+    except Exception as e:
+        return {"error": str(e)}
+
+def search_registry(query: str) -> Dict[str, Any]:
+    """Recherche dans le registre via l'API."""
+    try:
+        url = f"{SEARCH_URL}?q={urllib.parse.quote(query)}"
+        return _download_json(url)
+    except Exception as e:
+        return {"error": str(e)}
+
+def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
+    """Installe une librairie."""
+    result = {"success": False, "messages": []}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    add_msg('info', f"📦 Installation de '{lib_name}'...")
+    add_msg('info', "  Récupération du registre officiel...")
+
+
 
 
    
