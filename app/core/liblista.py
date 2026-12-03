@@ -350,53 +350,58 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
 
     dest = os.path.join(LIBS_DIR, lib_name)
     if os.path.isdir(dest) and not force:
-            add_msg('warning', f"  '{lib_name}' est déjà installée. Utilisez --force pour réinstaller.")
-            result["success"] = False
-            return result
+        add_msg('warning', f"  '{lib_name}' est déjà installée. Utilisez --force pour réinstaller.")
+        result["success"] = False
+        return result
+
     try:
-            registry = get_registry()
-            if "error" in registry:
-                add_msg('error', f"  Erreur: {registry['error']}")
-                result["success"] = False
-                return result
-    except Exception as e:
-            add_msg('warning', f"  Hors ligne : {e}")
-            add_msg('info', "  Tentative d'installation depuis le cache local...")
-            return _install_from_cache(lib_name, dest, force)
-    
-    if lib_name not in registry:
-            add_msg('error', f"  Librairie '{lib_name}' introuvable dans le registre.")
-            available = list(registry.keys())
-            if available:
-                add_msg('info', f"  Librairies disponibles : {', '.join(available[:10])}")
-                if len(available) > 10:
-                    add_msg('info', f"  ... et {len(available) - 10} autres")
+        registry = get_registry()
+        if "error" in registry:
+            add_msg('error', f"  Erreur: {registry['error']}")
             result["success"] = False
             return result
+    except Exception as e:
+        add_msg('warning', f"  Hors ligne : {e}")
+        add_msg('info', "  Tentative d'installation depuis le cache local...")
+        return _install_from_cache(lib_name, dest, force)
+
+    if lib_name not in registry:
+        add_msg('error', f"  Librairie '{lib_name}' introuvable dans le registre.")
+        available = list(registry.keys())
+        if available:
+            add_msg('info', f"  Librairies disponibles : {', '.join(available[:10])}")
+            if len(available) > 10:
+                add_msg('info', f"  ... et {len(available) - 10} autres")
+        result["success"] = False
+        return result
+
     entry = registry[lib_name]
-
-    """ Gestion des versions (format v2.0)"""
-
-    if 'versions' in entry and entry['versions']:
-            published_versions = [v for v in entry['versions'] if v.get('isPublished', True)]
-            if published_versions:
-                latest = published_versions[-1]
-            else:
-                latest = entry['versions'][-1]
-            version = latest.get('version', 'latest')
-            download_url = latest.get('download_url')
-            download_url = f"http://localhost:3000{download_url}"
-            expected_sha = latest.get('sha256')
-            if not download_url:
-                download_url = f"{DOWNLOAD_BASE}/{lib_name}"
-    else:
-            version = entry.get('version', 'latest')
-            download_url = entry.get('download_url')
-            expected_sha = entry.get('sha256')
-            if not download_url:
-                download_url = f"{DOWNLOAD_BASE}/{lib_name}"
     
+    # Gestion des versions (format v2.0)
+    if 'versions' in entry and entry['versions']:
+        # Trouver la dernière version publiée
+        published_versions = [v for v in entry['versions'] if v.get('isPublished', True)]
+        if published_versions:
+            latest = published_versions[-1]
+        else:
+            latest = entry['versions'][-1]
+        version = latest.get('version', 'latest')
+        download_url = latest.get('download_url')
+        download_url = f"http://localhost:3000{download_url}"
+        expected_sha = latest.get('sha256')
+        # Si download_url n'est pas dans la version, construire l'URL
+        if not download_url:
+            download_url = f"{DOWNLOAD_BASE}/{lib_name}"
+    else:
+        version = entry.get('version', 'latest')
+        download_url = entry.get('download_url')
+        expected_sha = entry.get('sha256')
+        if not download_url:
+            download_url = f"{DOWNLOAD_BASE}/{lib_name}"
+
+    # Si l'URL est relative, la rendre absolue
     if download_url and download_url.startswith('/'):
+        # Extraire le base_url de REGISTRY_URL
         base_url = REGISTRY_URL.replace('/api/registry', '')
         download_url = f"{base_url}{download_url}"
 
@@ -435,15 +440,54 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
             result["success"] = False
             return result
 
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        shutil.copytree(lib_root, dest)
 
+    manifest = _get_installed_manifest(lib_name)
+    if manifest:
+        _update_local_index(lib_name, manifest, download_url)
+        add_msg('success', f"  ✓ '{lib_name}' v{manifest.get('version','?')} installée avec succès !")
+        _print_lib_summary(manifest)
+        result["success"] = True
+    else:
+        add_msg('error', "  Échec de l'installation : manifest introuvable")
+        result["success"] = False
+    
+    return result
 
-
-   
-
-
+def _install_from_cache(lib_name, dest, force):
+    """Tente d'installer depuis un zip local en cache."""
+    result = {"success": False, "messages": []}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    cache_zip = os.path.join(CACHE_DIR, f'{lib_name}.zip')
+    if not os.path.isfile(cache_zip):
+        add_msg('error', f"  Aucun cache local pour '{lib_name}'.")
+        return result
+    
+    try:
+        if os.path.isdir(dest) and force:
+            shutil.rmtree(dest)
+        elif os.path.isdir(dest):
+            add_msg('warning', f"  '{lib_name}' existe déjà. Utilisez --force pour réinstaller.")
+            return result
         
-
-
-
-
-
+        with zipfile.ZipFile(cache_zip, 'r') as zf:
+            zf.extractall(LIBS_DIR)
+        
+        manifest = _get_installed_manifest(lib_name)
+        if manifest:
+            _update_local_index(lib_name, manifest, f'cache:{cache_zip}')
+            add_msg('success', f"  ✓ '{lib_name}' installée depuis le cache.")
+            _print_lib_summary(manifest)
+            result["success"] = True
+        else:
+            add_msg('error', "  Échec de l'installation depuis le cache")
+    except Exception as e:
+        add_msg('error', f"  Erreur lors de l'installation depuis le cache : {e}")
+    
+    return result
