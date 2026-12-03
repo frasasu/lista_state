@@ -377,9 +377,7 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
 
     entry = registry[lib_name]
     
-    # Gestion des versions (format v2.0)
     if 'versions' in entry and entry['versions']:
-        # Trouver la dernière version publiée
         published_versions = [v for v in entry['versions'] if v.get('isPublished', True)]
         if published_versions:
             latest = published_versions[-1]
@@ -389,7 +387,6 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
         download_url = latest.get('download_url')
         download_url = f"http://localhost:3000{download_url}"
         expected_sha = latest.get('sha256')
-        # Si download_url n'est pas dans la version, construire l'URL
         if not download_url:
             download_url = f"{DOWNLOAD_BASE}/{lib_name}"
     else:
@@ -399,9 +396,7 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
         if not download_url:
             download_url = f"{DOWNLOAD_BASE}/{lib_name}"
 
-    # Si l'URL est relative, la rendre absolue
     if download_url and download_url.startswith('/'):
-        # Extraire le base_url de REGISTRY_URL
         base_url = REGISTRY_URL.replace('/api/registry', '')
         download_url = f"{base_url}{download_url}"
 
@@ -489,5 +484,250 @@ def _install_from_cache(lib_name, dest, force):
             add_msg('error', "  Échec de l'installation depuis le cache")
     except Exception as e:
         add_msg('error', f"  Erreur lors de l'installation depuis le cache : {e}")
+    
+    return result
+
+def remove_library(lib_name: str) -> Dict[str, Any]:
+    """Désinstalle une librairie."""
+    result = {"success": False, "messages": []}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    dest = os.path.join(LIBS_DIR, lib_name)
+    if not os.path.isdir(dest):
+        add_msg('error', f"  '{lib_name}' n'est pas installée.")
+        return result
+    
+    shutil.rmtree(dest)
+    idx = _load_local_index()
+    idx.pop(lib_name, None)
+    _save_local_index(idx)
+    
+    add_msg('success', f"  ✓ '{lib_name}' désinstallée.")
+    result["success"] = True
+    return result
+
+def list_libraries(verbose: bool = False) -> Dict[str, Any]:
+    """Liste les librairies installées."""
+    result = {"success": True, "messages": [], "libraries": []}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    installed = []
+    if os.path.isdir(LIBS_DIR):
+        for entry in os.listdir(LIBS_DIR):
+            lib_path = os.path.join(LIBS_DIR, entry)
+            if os.path.isdir(lib_path):
+                m = _get_installed_manifest(entry)
+                if m:
+                    installed.append((entry, m))
+
+    if not installed:
+        add_msg('info', "  Aucune librairie installée.")
+        add_msg('info', "  Installer avec : install <nom>")
+        result["libraries"] = []
+        return result
+
+    add_msg('info', f"  {'Librairies installées':<35} {'Version':<10} {'Commandes DSL'}")
+    
+    for name, m in installed:
+        cmds = ', '.join(m.get('dsl_commands', []))[:30]
+        add_msg('info', f"  {name:<35} {m.get('version', '?'):<10} {cmds}")
+        result["libraries"].append({
+            "name": name,
+            "version": m.get('version', '?'),
+            "commands": m.get('dsl_commands', [])
+        })
+    
+    if verbose:
+        for name, m in installed:
+            add_msg('info', f"\n  {m.get('display_name', name)}")
+            add_msg('info', f"    Version : {m.get('version', '?')}")
+            add_msg('info', f"    Auteur  : {m.get('author', '?')}")
+            funcs = m.get('dsl_functions', [])
+            if funcs:
+                add_msg('info', f"    Fonctions : {', '.join(funcs)}")
+
+    return result
+
+def search_libraries(query: str) -> Dict[str, Any]:
+    """
+    Cherche dans le registre officiel.
+    Utilise l'API de recherche si disponible, sinon fait une recherche locale.
+    """
+    result = {"success": True, "messages": [], "results": {}}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    add_msg('info', f"  Recherche de '{query}' dans le registre...")
+    
+    try:
+        search_result = search_registry(query)
+        if "error" not in search_result:
+            if isinstance(search_result, list):
+                for lib in search_result:
+                    name = lib.get('name', '')
+                    if name:
+                        result["results"][name] = {
+                            'name': name,
+                            'display_name': lib.get('displayName', name),
+                            'description': lib.get('description', ''),
+                            'version': lib.get('latestVersion', '?'),
+                            'author': lib.get('author', {}).get('username', ''),
+                            'license': lib.get('license', 'MIT'),
+                            'downloads': lib.get('downloads', 0),
+                            'keywords': lib.get('keywords', [])
+                        }
+            elif isinstance(search_result, dict):
+                result["results"] = search_result
+            else:
+                registry = get_registry()
+                if "error" not in registry:
+                    q = query.lower()
+                    for name, entry in registry.items():
+                        if q in name.lower():
+                            result["results"][name] = entry
+                        elif q in entry.get('description', '').lower():
+                            result["results"][name] = entry
+                        elif any(q in kw.lower() for kw in entry.get('keywords', [])):
+                            result["results"][name] = entry
+        else:
+            registry = get_registry()
+            if "error" in registry:
+                add_msg('error', f"  ✗ Erreur: {registry['error']}")
+                result["success"] = False
+                return result
+            q = query.lower()
+            for name, entry in registry.items():
+                if q in name.lower():
+                    result["results"][name] = entry
+                elif q in entry.get('description', '').lower():
+                    result["results"][name] = entry
+                elif any(q in kw.lower() for kw in entry.get('keywords', [])):
+                    result["results"][name] = entry
+                
+    except Exception as e:
+        add_msg('error', f"  ✗ Erreur : {e}")
+        result["success"] = False
+        return result
+
+    if not result["results"]:
+        add_msg('info', f"  Aucun résultat pour '{query}'.")
+        return result
+
+    add_msg('info', f"  {'Nom':<25} {'Version':<10} Description")
+    for name, entry in list(result["results"].items())[:20]:
+        installed = os.path.isdir(os.path.join(LIBS_DIR, name))
+        status = ' ✓ installée' if installed else ''
+        desc = entry.get('description', '')[:40]
+        add_msg('info', f"  {name:<25} {entry.get('version', '?'):<10} {desc}{status}")
+    
+    if len(result["results"]) > 20:
+        add_msg('info', f"\n  ... et {len(result['results']) - 20} autres résultats.")
+    
+    return result
+
+def get_library_info(lib_name: str) -> Dict[str, Any]:
+    """Affiche les détails d'une librairie."""
+    result = {"success": True, "messages": [], "info": {}}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+        
+    m = _get_installed_manifest(lib_name)
+    
+    if not m:
+        add_msg('info', f"  '{lib_name}' n'est pas installée. Recherche dans le registre...")
+        try:
+            lib_info = None
+            try:
+                url = f"{REGISTRY_URL}/{lib_name}"
+                lib_info = _download_json(url)
+
+            except Exception:
+                registry = get_registry()
+                if "error" not in registry:
+                    lib_info = registry.get(lib_name)
+            
+            if not lib_info or "error" in lib_info:
+                add_msg('error', f"  Librairie '{lib_name}' introuvable.")
+                result["success"] = False
+                return result
+            m = lib_info
+        except Exception as e:
+            add_msg('error', f"  ✗ Erreur : {e}")
+            result["success"] = False
+            return result
+
+    if not isinstance(m, dict):
+        add_msg('error', f"  Données invalides pour '{lib_name}'.")
+        result["success"] = False
+        return result
+
+    # Normaliser les clés pour l'affichage
+    display_name = m.get('display_name', m.get('displayName', lib_name))
+    add_msg('info', f"  📚 {display_name}")
+    
+    info_keys = [
+        ('version', 'Version'),
+        ('author', 'Auteur'),
+        ('license', 'Licence'),
+        ('min_lista_version', 'Version Lista min'),
+        ('homepage', 'Site web'),
+        ('description', 'Description')
+    ]
+    
+    for key, label in info_keys:  
+        value = m.get(key) or m.get(key.lower()) or m.get(key.upper())
+        if value:
+            add_msg('info', f"  {label:<20}: {value}")
+            result["info"][key] = value
+    
+    if 'keywords' in m and m['keywords']:
+        add_msg('info', f"  {'Mots-clés':<20}: {', '.join(m['keywords'])}")
+        result["info"]["keywords"] = m['keywords']
+    
+    functions = m.get('dsl_functions', []) or m.get('dslFunctions', [])
+    if functions:
+        add_msg('info', f"\n  Fonctions DSL ({len(functions)})")
+        for i in range(0, len(functions), 5):
+            group = functions[i:i+5]
+            add_msg('info', f"    {', '.join(group)}")
+        result["info"]["dsl_functions"] = functions
+    
+    commands = m.get('dsl_commands', []) or m.get('dslCommands', [])
+    if commands:
+        add_msg('info', f"\n  Commandes DSL ({len(commands)})")
+        for i in range(0, len(commands), 5):
+            group = commands[i:i+5]
+            add_msg('info', f"    {', '.join(group)}")
+        result["info"]["dsl_commands"] = commands
+    
+    add_msg('info', f"\n  Usage dans Lista State :")
+    add_msg('info', f"    Use {lib_name}")
+    result["info"]["usage"] = f"Use {lib_name}"
+    
+    is_installed = _get_installed_manifest(lib_name) is not None
+    status = "✅ Installée" if is_installed else "❌ Non installée"
+    add_msg('info', f"  Statut: {status}")
+    result["info"]["installed"] = is_installed
+    
+    versions = m.get('versions', [])
+    if versions:
+        add_msg('info', f"\n  Versions disponibles:")
+        for v in versions[:5]:
+            v_str = v.get('version', '?')
+            date = v.get('released_at', '')[:10] if v.get('released_at') else ''
+            add_msg('info', f"    {v_str} {date}")
+        if len(versions) > 5:
+            add_msg('info', f"    ... et {len(versions) - 5} autres versions")
+        result["info"]["versions"] = versions
     
     return result
