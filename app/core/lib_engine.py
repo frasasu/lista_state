@@ -163,3 +163,29 @@ class LibEngine:
         sys.modules[f'lista_lib_{name}'] = module
         spec.loader.exec_module(module)
         return module
+    
+    def activate(self, name: str) -> dict:
+        """
+        Active une lib pour la session DSL en cours.
+        Injecte ses fonctions et commandes dans les registres actifs.
+        Retourne le manifest.
+        """
+        if name not in self._loaded:
+            available = list(self._loaded.keys())
+            raise LibNotFoundError(
+                f"Librairie '{name}' non installée.\n"
+                f"Disponibles : {available}\n"
+                f"Installer avec : liblista install {name}"
+            )
+        lib = self._loaded[name]
+        self._active_functions.update(lib['functions'])
+        self._active_commands.update(lib['commands'])
+        self._active_libs.add(name)
+        return lib['manifest']
+    
+    def reset_session(self):
+            """Appelé avant chaque nouvelle exécution DSL pour repartir propre."""
+            self._active_functions.clear()
+            self._active_commands.clear()
+            self._active_libs.clear()
+    
