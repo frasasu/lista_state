@@ -36,6 +36,35 @@ export const DataCore = {
         };
         this.save();
     },
+    // ============================================================
+    // [NOUVEAU] Méthodes pour la gestion des résultats d'analyse
+    // ============================================================
+
+    /**
+     * Stocke les résultats d'une analyse
+     * @param {string} analysisName - Nom de l'analyse
+     * @param {Array} results - Résultats à stocker
+     */
+    storeResults(analysisName, results) {
+        if (!this.payload.analysis_results) {
+            this.payload.analysis_results = {};
+        }
+        this.payload.analysis_results[analysisName] = results;
+        // Sauvegarde automatique après stockage
+        this.save();
+    },
+
+    /**
+     * Récupère les résultats d'une analyse
+     * @param {string} analysisName - Nom de l'analyse
+     * @returns {Array|null} - Résultats ou null si non trouvés
+     */
+    getResults(analysisName) {
+        if (!this.payload.analysis_results) {
+            return null;
+        }
+        return this.payload.analysis_results[analysisName] || null;
+    },
 
 };
 //Export par defaut pour la comptabilite
