@@ -188,4 +188,35 @@ class LibEngine:
             self._active_functions.clear()
             self._active_commands.clear()
             self._active_libs.clear()
+
+    def is_lib_keyword(self, word: str) -> bool:
+            """
+            Le Lexer appelle cette méthode pour savoir si 'word' est
+            une commande de librairie (à tokeniser comme LIB_COMMAND).
+            On vérifie dans TOUTES les libs chargées (pas seulement actives)
+            pour que le parser puisse donner un bon message d'erreur.
+            """
+            for lib in self._loaded.values():
+                if word in lib['commands']:
+                    return True
+            return False
     
+    def is_lib_function(self, word: str) -> bool:
+            """
+            Le Lexer appelle cette méthode pour savoir si 'word' est
+            une fonction de librairie (à tokeniser comme LIB_FUNCTION).
+            On vérifie dans TOUTES les libs chargées.
+            """
+            for lib in self._loaded.values():
+                if word in lib['functions']:
+                    return True
+            return False
+    
+    def get_lib_for_keyword(self, word: str) -> Optional[str]:
+            """
+            Retourne le nom de la librairie qui contient ce mot-clé (commande ou fonction).
+            """
+            for lib_name, lib in self._loaded.items():
+                if word in lib['commands'] or word in lib['functions']:
+                    return lib_name
+            return None
