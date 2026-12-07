@@ -3,55 +3,19 @@ export const DataCore = {
     payload: {
         tables: {},
         analysis: {},
-        analysis_results: {}, // Stockage des résultats d'analyse
+        analysis_results: {}, // [NOUVEAU] Stockage des résultats d'analyse
+        // 2 réglages simples 
         settings: {
-            general: {
-                defaultSession: 'new',
-                autoSave: true,
-                autoSaveInterval: 30,
-                defaultFolder: '',
-                defaultExportFormat: 'csv'
-            },
-            editor: {
-                theme: 'dracula',
-                fontSize: 14,
-                fontFamily: "'Fira Code', monospace",
-                ligatures: true,
-                indentation: 'spaces-4',
-                autocomplete: true,
-                highlightLine: true,
-                lineNumbers: true
-            },
-            appearance: {
-                theme: 'dark',
-                accentColor: '#4299e1',
-                density: 'comfortable',
-                showPreviews: true,
-                sidebarCollapsed: false
-            },
-            performance: {
-                memoryLimit: 2048,
-                dataCache: true,
-                cacheSize: 512,
-                parallelThreads: 4,
-                asyncLoading: true
-            }
+            theme: 'dark',
+            editorFontSize: 14
         }
     },
 
-    // ============================================================
-    // MISE À JOUR DU PAYLOAD
-    // ============================================================
     update(name, data) {
         this.sessionName = name;
 
         if (data.settings) {
-            this.payload = {
-                tables: data.tables || {},
-                analysis: data.analysis || {},
-                analysis_results: data.analysis_results || {},
-                settings: data.settings
-            };
+            this.payload = data;
         } else {
             this.payload = {
                 ...data,
@@ -61,18 +25,13 @@ export const DataCore = {
         }
     },
 
-    // ============================================================
-    // SAUVEGARDE
-    // ============================================================
     async save() {
-        // Le backend renvoie {success:true} ou {error:"..."}
-        // → l'appelant peut vérifier si la sauvegarde a réussi
+        // On retourne le résultat renvoyé par le backend (save_as) afin que les
+        // appelants puissent vérifier si la sauvegarde a réellement réussi
+        // (le backend renvoie {success:true} ou {error: "..."}).
         return await pywebview.api.save_as(this.payload);
     },
 
-    // ============================================================
-    // SETTINGS
-    // ============================================================
     getSettings() {
         return this.payload.settings;
     },
@@ -85,23 +44,12 @@ export const DataCore = {
         this.save();
     },
 
-    updateSettingsCategory(category, values) {
-        if (!this.payload.settings[category]) {
-            this.payload.settings[category] = {};
-        }
-        this.payload.settings[category] = {
-            ...this.payload.settings[category],
-            ...values
-        };
-        this.save();
-    },
+    // ============================================================
+    // [NOUVEAU] Méthodes pour la gestion des résultats d'analyse
+    // ============================================================
 
-    // ============================================================
-    // RÉSULTATS D'ANALYSE (persistance par analyse)
-    // ============================================================
     /**
      * Stocke les résultats d'une analyse
-     * ⚠️ N'appelle PAS save() — l'appelant doit le faire après
      * @param {string} analysisName - Nom de l'analyse
      * @param {Array} results - Résultats à stocker
      */
@@ -110,35 +58,43 @@ export const DataCore = {
             this.payload.analysis_results = {};
         }
         this.payload.analysis_results[analysisName] = results;
+        // Sauvegarde automatique après stockage
+        this.save();
     },
 
     /**
      * Récupère les résultats d'une analyse
      * @param {string} analysisName - Nom de l'analyse
-     * @returns {Array|null}
+     * @returns {Array|null} - Résultats ou null si non trouvés
      */
     getResults(analysisName) {
-        if (!this.payload.analysis_results) return null;
+        if (!this.payload.analysis_results) {
+            return null;
+        }
         return this.payload.analysis_results[analysisName] || null;
     },
 
     /**
      * Vérifie si une analyse a des résultats
-     * @param {string} analysisName
+     * @param {string} analysisName - Nom de l'analyse
      * @returns {boolean}
      */
     hasResults(analysisName) {
-        if (!this.payload.analysis_results) return false;
+        if (!this.payload.analysis_results) {
+            return false;
+        }
         const results = this.payload.analysis_results[analysisName];
         return results && results.length > 0;
     },
 
     /**
-     * Liste des analyses avec résultats non-vides
-     * @returns {Array<string>}
+     * Récupère la liste des analyses qui ont des résultats
+     * @returns {Array} - Liste des noms d'analyses avec résultats
      */
     getAnalysesWithResults() {
-        if (!this.payload.analysis_results) return [];
+        if (!this.payload.analysis_results) {
+            return [];
+        }
         return Object.keys(this.payload.analysis_results).filter(
             name => this.payload.analysis_results[name] &&
             this.payload.analysis_results[name].length > 0
@@ -147,15 +103,15 @@ export const DataCore = {
 
     /**
      * Supprime les résultats d'une analyse
-     * ⚠️ N'appelle PAS save() — l'appelant doit le faire après
-     * @param {string} analysisName
-     * @returns {boolean}
+     * @param {string} analysisName - Nom de l'analyse
+     * @returns {boolean} - True si supprimé
      */
     deleteResults(analysisName) {
         if (!this.payload.analysis_results || !this.payload.analysis_results[analysisName]) {
             return false;
         }
         delete this.payload.analysis_results[analysisName];
+        this.save();
         return true;
     },
 
@@ -167,18 +123,17 @@ export const DataCore = {
         this.save();
     },
 
-    // ============================================================
-    // SYNCHRONISATION AVEC LE BACKEND
-    // ============================================================
     /**
-     * Récupère les résultats depuis le backend (après ouverture session)
-     * @param {string} analysisName
+     * Récupère les résultats depuis le backend (pour recharger après ouverture)
+     * @param {string} analysisName - Nom de l'analyse
      * @returns {Promise<Array|null>}
      */
     async fetchStoredResults(analysisName) {
         try {
             const result = await pywebview.api.get_stored_results(analysisName);
-            if (result.success) return result.results;
+            if (result.success) {
+                return result.results;
+            }
             return null;
         } catch (error) {
             console.error("Erreur lors de la récupération des résultats:", error);
@@ -188,12 +143,14 @@ export const DataCore = {
 
     /**
      * Liste toutes les analyses avec résultats depuis le backend
-     * @returns {Promise<Array<string>>}
+     * @returns {Promise<Array>}
      */
     async listAnalysesWithResults() {
         try {
             const result = await pywebview.api.list_analyses_with_results();
-            if (result.success) return result.analyses;
+            if (result.success) {
+                return result.analyses;
+            }
             return [];
         } catch (error) {
             console.error("Erreur lors de la liste des analyses:", error);
@@ -202,12 +159,13 @@ export const DataCore = {
     },
 
     /**
-     * Synchronise les résultats backend → payload local
+     * Synchronise les résultats entre le payload local et le backend
      * @returns {Promise<boolean>}
      */
     async syncResults() {
         try {
             const analyses = await this.listAnalysesWithResults();
+            // Pour chaque analyse, récupérer les résultats
             for (const analysisName of analyses) {
                 const results = await this.fetchStoredResults(analysisName);
                 if (results) {
@@ -224,16 +182,17 @@ export const DataCore = {
         }
     },
 
-    // ============================================================
-    // STATISTIQUES / EXPORT / IMPORT
-    // ============================================================
     /**
-     * Statistiques sur les résultats stockés
-     * @returns {{total: number, analyses: number, types: Object}}
+     * Récupère les statistiques des résultats
+     * @returns {Object} - Statistiques des résultats stockés
      */
     getResultsStats() {
         if (!this.payload.analysis_results) {
-            return { total: 0, analyses: 0, types: {} };
+            return {
+                total: 0,
+                analyses: 0,
+                types: {}
+            };
         }
 
         const stats = {
@@ -242,21 +201,23 @@ export const DataCore = {
             types: {}
         };
 
-        for (const [, results] of Object.entries(this.payload.analysis_results)) {
+        for (const [name, results] of Object.entries(this.payload.analysis_results)) {
             if (results && results.length > 0) {
                 stats.total += results.length;
+                // Compter les types de résultats
                 for (const result of results) {
                     const type = result.type || 'unknown';
                     stats.types[type] = (stats.types[type] || 0) + 1;
                 }
             }
         }
+
         return stats;
     },
 
     /**
      * Exporte les résultats au format JSON
-     * @returns {string}
+     * @returns {string} - JSON stringifié des résultats
      */
     exportResultsToJSON() {
         return JSON.stringify(this.payload.analysis_results || {}, null, 2);
@@ -264,8 +225,8 @@ export const DataCore = {
 
     /**
      * Importe des résultats depuis un JSON
-     * @param {string} jsonData
-     * @returns {boolean}
+     * @param {string} jsonData - Données JSON des résultats
+     * @returns {boolean} - True si import réussi
      */
     importResultsFromJSON(jsonData) {
         try {
@@ -286,7 +247,9 @@ export const DataCore = {
      * Nettoie les résultats vides ou invalides
      */
     cleanResults() {
-        if (!this.payload.analysis_results) return;
+        if (!this.payload.analysis_results) {
+            return;
+        }
         for (const [name, results] of Object.entries(this.payload.analysis_results)) {
             if (!results || results.length === 0) {
                 delete this.payload.analysis_results[name];
