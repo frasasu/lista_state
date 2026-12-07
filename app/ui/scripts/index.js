@@ -37,6 +37,91 @@ class DataTableManager {
         });
     }
 
+    showResultTabAfterLoad() {
+        // Vérifier si analysisManager existe
+        if (!window.analysisManager) {
+            console.warn("analysisManager non disponible");
+            return;
+        }
+
+        // Synchroniser les résultats depuis le backend
+        this.core.syncResults().then(() => {
+            // Vérifier si des résultats existent
+            const analysesWithResults = this.core.getAnalysesWithResults();
+            const hasResults = analysesWithResults.length > 0;
+
+            if (hasResults) {
+                // Afficher l'onglet Result
+                const resultTab = document.getElementById('resultTab');
+                if (resultTab) {
+                    resultTab.style.display = 'block';
+
+                    // Activer l'onglet Result
+                    const navItems = document.querySelectorAll('.nav-item');
+                    navItems.forEach(item => {
+                        item.classList.remove('active');
+                    });
+                    resultTab.classList.add('active');
+
+                    // Cacher les autres onglets
+                    document.querySelectorAll('.tab').forEach(tab => {
+                        tab.classList.remove('active');
+                    });
+                    const resultTabContent = document.getElementById('result');
+                    if (resultTabContent) {
+                        resultTabContent.classList.add('active');
+                    }
+                }
+
+                // Afficher les résultats de la première analyse
+                const firstAnalysis = analysesWithResults[0];
+
+                // Mettre à jour le sélecteur
+                if (window.analysisManager.resultSelect) {
+                    // Remplir le sélecteur avec toutes les analyses
+                    window.analysisManager.populateResultSelect();
+
+                    // Sélectionner la première analyse avec des résultats
+                    window.analysisManager.resultSelect.value = firstAnalysis;
+
+                    // Forcer l'événement change
+                    const event = new Event('change', { bubbles: true });
+                    window.analysisManager.resultSelect.dispatchEvent(event);
+                }
+
+                // Afficher les résultats
+                window.analysisManager.showStoredResults(firstAnalysis);
+
+                console.log(`📊 ${analysesWithResults.length} analyse(s) avec résultats affichées`);
+
+            } else {
+                // Si pas de résultats, afficher l'onglet Analysis par défaut
+                this.switchTab('session');
+
+                // Afficher un message dans l'onglet Result
+                const resultContent = document.getElementById('resultContent');
+                if (resultContent) {
+                    resultContent.innerHTML = `
+                        <div class="no-results">
+                            <div style="font-size: 48px; margin-bottom: 20px;">📊</div>
+                            <h3>Aucun résultat d'analyse</h3>
+                            <p>Exécutez une analyse dans l'onglet "Data Analysis" pour voir les résultats ici.</p>
+                        </div>
+                    `;
+                }
+
+                // Vider le sélecteur
+                if (window.analysisManager.resultSelect) {
+                    window.analysisManager.resultSelect.innerHTML = '<option value="">-- Sélectionner une analyse --</option>';
+                }
+            }
+        }).catch(error => {
+            console.error("Erreur lors de la synchronisation des résultats:", error);
+        });
+    }
+
+
+
 
 
 
