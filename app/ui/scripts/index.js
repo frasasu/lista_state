@@ -325,5 +325,10 @@ class DataTableManager {
 
 
 
-
 }
+const dataManager = new DataTableManager();
+dataManager.init();
+dataManager.setupEventListeners();
+
+window.dataManager = dataManager;
+window.settingsManager = settingsManager;
