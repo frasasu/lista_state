@@ -4,7 +4,7 @@ class AnalysisManager {
     constructor() {
         this.core = DataCore;
         this.currentAnalysisName = null;
-        this.editor = document.querySelector(".analysis .left .top #editor");
+        this.editor = document.querySelector(".analysis .left .top #editor-r");
         this.lineNumbers = document.getElementById('lineNumbers');
         this.list_analysis = document.querySelector(".analysis .left .bottom .under .liste-analysis");
         this.resultContent = document.getElementById('resultContent');
@@ -14,48 +14,14 @@ class AnalysisManager {
         this.highlightTimeout = null;
         this.suggestions = [];
         this.suggestionIndex = -1;
+
+        // Mirror overlay for syntax highlighting
         this._overlay = null;
         this._scrollBound = null;
     }
 
-    // ============================================================
-    // FALLBACKS — garantit que DataCore a les méthodes nécessaires
-    // ============================================================
-    _ensurePayloadApi() {
-        if (!this.core.payload) this.core.payload = {};
-        if (!this.core.payload.analysis) this.core.payload.analysis = {};
-    }
-
-    _ensureResultsApi() {
-        if (!this.core.results) this.core.results = {};
-
-        if (typeof this.core.syncResults !== 'function') {
-            this.core.syncResults = async() => {};
-        }
-        if (typeof this.core.getResults !== 'function') {
-            this.core.getResults = (name) => (this.core.results && this.core.results[name]) || null;
-        }
-        if (typeof this.core.storeResults !== 'function') {
-            this.core.storeResults = (name, results) => {
-                if (!this.core.results) this.core.results = {};
-                this.core.results[name] = results;
-            };
-        }
-        if (typeof this.core.deleteResults !== 'function') {
-            this.core.deleteResults = (name) => {
-                if (this.core.results) delete this.core.results[name];
-            };
-        }
-        if (typeof this.core.getAnalysesWithResults !== 'function') {
-            this.core.getAnalysesWithResults = () => Object.keys(this.core.results || {});
-        }
-    }
-
     Init() {
-        this._ensurePayloadApi();
-        this._ensureResultsApi();
-
-        setTimeout(async() => {
+        setTimeout(async () => {
             await this.core.syncResults();
 
             if (this.core.payload.analysis) {
@@ -82,6 +48,7 @@ class AnalysisManager {
     // ============================================================
     // OVERLAY MIRROR — SYNTAX HIGHLIGHTING
     // ============================================================
+
     _setupOverlay() {
         const wrapper = document.querySelector('.editor-wrapper');
         if (!wrapper || this._overlay) return;
@@ -94,7 +61,7 @@ class AnalysisManager {
         this._syncEditorStyles();
 
         this._scrollBound = () => {
-            overlay.scrollTop = this.editor.scrollTop;
+            overlay.scrollTop  = this.editor.scrollTop;
             overlay.scrollLeft = this.editor.scrollLeft;
         };
         this.editor.addEventListener('scroll', this._scrollBound);
@@ -104,12 +71,17 @@ class AnalysisManager {
     _syncEditorStyles() {
         if (!this._overlay || !this.editor) return;
         const style = window.getComputedStyle(this.editor);
+        
         const props = [
             'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
             'letterSpacing', 'wordSpacing', 'tabSize', 'paddingTop', 'paddingRight',
             'paddingBottom', 'paddingLeft', 'boxSizing', 'whiteSpace'
         ];
-        props.forEach(p => { this._overlay.style[p] = style[p]; });
+        
+        props.forEach(p => {
+            this._overlay.style[p] = style[p];
+        });
+        
         this._overlay.style.padding = style.padding;
     }
 
@@ -117,7 +89,9 @@ class AnalysisManager {
         if (!this._overlay || !this.editor) return;
         const raw = this.editor.value;
         this._overlay.innerHTML = this._highlightDSL(raw);
+        
         this._syncEditorStyles();
+        
         this._overlay.scrollTop = this.editor.scrollTop;
         this._overlay.scrollLeft = this.editor.scrollLeft;
     }
@@ -132,6 +106,7 @@ class AnalysisManager {
 
     _highlightDSL(code) {
         if (!code) return '';
+
         let inMultiLineComment = false;
         const lines = code.split('\n');
         const highlightedLines = [];
@@ -146,7 +121,9 @@ class AnalysisManager {
                     processed += `<span class="dsl-comment">${this._escapeHtml(line.slice(0, endIdx + 2))}</span>`;
                     inMultiLineComment = false;
                     const rest = line.slice(endIdx + 2);
-                    if (rest.trim()) processed += this._tokenizeAndHighlightLine(rest);
+                    if (rest.trim()) {
+                        processed += this._tokenizeAndHighlightLine(rest);
+                    }
                 } else {
                     processed = `<span class="dsl-comment">${this._escapeHtml(line)}</span>`;
                 }
@@ -158,13 +135,17 @@ class AnalysisManager {
 
                 while (searchIdx < line.length) {
                     const ch = line[searchIdx];
+                    
                     if (ch === '"' || ch === "'") {
                         if (!inString) {
                             inString = true;
                             stringChar = ch;
-                        } else if (ch === stringChar && line[searchIdx - 1] !== '\\') inString = false;
+                        } else if (ch === stringChar && line[searchIdx-1] !== '\\') {
+                            inString = false;
+                        }
                     }
-                    if (!inString && ch === '/' && searchIdx + 1 < line.length && line[searchIdx + 1] === '*') {
+                    
+                    if (!inString && ch === '/' && searchIdx + 1 < line.length && line[searchIdx+1] === '*') {
                         startIdx = searchIdx;
                         break;
                     }
@@ -174,31 +155,39 @@ class AnalysisManager {
                 if (startIdx !== -1) {
                     const before = line.slice(0, startIdx);
                     processed = before ? this._tokenizeAndHighlightLine(before) : '';
+                    
                     const commentPart = line.slice(startIdx);
                     let endIdx = commentPart.indexOf('*/');
                     if (endIdx !== -1) {
                         processed += `<span class="dsl-comment">${this._escapeHtml(commentPart.slice(0, endIdx + 2))}</span>`;
                         const rest = commentPart.slice(endIdx + 2);
-                        if (rest.trim()) processed += this._tokenizeAndHighlightLine(rest);
+                        if (rest.trim()) {
+                            processed += this._tokenizeAndHighlightLine(rest);
+                        }
                     } else {
                         processed += `<span class="dsl-comment">${this._escapeHtml(commentPart)}</span>`;
                         inMultiLineComment = true;
                     }
                 } else {
-                    let commentType = null,
-                        commentIdx = -1;
+                    let commentType = null;
+                    let commentIdx = -1;
                     inString = false;
                     stringChar = '';
+
                     for (let idx = 0; idx < line.length; idx++) {
                         const ch = line[idx];
+                        
                         if (ch === '"' || ch === "'") {
                             if (!inString) {
                                 inString = true;
                                 stringChar = ch;
-                            } else if (ch === stringChar && line[idx - 1] !== '\\') inString = false;
+                            } else if (ch === stringChar && line[idx-1] !== '\\') {
+                                inString = false;
+                            }
                         }
+                        
                         if (!inString) {
-                            if (ch === '/' && idx + 1 < line.length && line[idx + 1] === '/') {
+                            if (ch === '/' && idx + 1 < line.length && line[idx+1] === '/') {
                                 commentType = '//';
                                 commentIdx = idx;
                                 break;
@@ -210,22 +199,29 @@ class AnalysisManager {
                             }
                         }
                     }
+
                     if (commentIdx !== -1) {
-                        processed = this._tokenizeAndHighlightLine(line.slice(0, commentIdx));
-                        processed += `<span class="dsl-comment">${this._escapeHtml(line.slice(commentIdx))}</span>`;
+                        const before = line.slice(0, commentIdx);
+                        const comment = line.slice(commentIdx);
+                        processed = this._tokenizeAndHighlightLine(before);
+                        processed += `<span class="dsl-comment">${this._escapeHtml(comment)}</span>`;
                     } else {
                         processed = this._tokenizeAndHighlightLine(line);
                     }
                 }
             }
+
             highlightedLines.push(processed);
         }
+
         return highlightedLines.join('\n');
     }
 
     _tokenizeAndHighlightLine(line) {
         if (!line || !line.trim()) return this._escapeHtml(line);
-        return this._tokenizeLine(line).map(t => this._renderToken(t)).join('');
+        
+        const tokens = this._tokenizeLine(line);
+        return tokens.map(t => this._renderToken(t)).join('');
     }
 
     _tokenizeLine(line) {
@@ -234,15 +230,21 @@ class AnalysisManager {
         const len = line.length;
 
         while (i < len) {
-            if (line[i] === '"' || line[i] === "'") {
-                const q = line[i];
+            if (line[i] === '"') {
                 let j = i + 1;
-                while (j < len && line[j] !== q) j++;
+                while (j < len && line[j] !== '"') j++;
                 tokens.push({ type: 'string', value: line.slice(i, j + 1) });
                 i = j + 1;
                 continue;
             }
-            if (/\d/.test(line[i]) || (line[i] === '.' && i + 1 < len && /\d/.test(line[i + 1]))) {
+            if (line[i] === "'") {
+                let j = i + 1;
+                while (j < len && line[j] !== "'") j++;
+                tokens.push({ type: 'string', value: line.slice(i, j + 1) });
+                i = j + 1;
+                continue;
+            }
+            if (/\d/.test(line[i]) || (line[i] === '.' && i + 1 < len && /\d/.test(line[i+1]))) {
                 let j = i;
                 while (j < len && /[\d.]/.test(line[j])) j++;
                 tokens.push({ type: 'number', value: line.slice(i, j) });
@@ -281,119 +283,117 @@ class AnalysisManager {
 
     _classifyWord(word, line, afterIdx) {
         const KEYWORDS = new Set([
-            'Load', 'Transform', 'Analyze', 'Use', 'Describe', 'Show', 'Filter', 'filter', 'Viz',
-            'Select', 'Group', 'group_by', 'join', 'drop', 'Create', 'Rename', 'Sort', 'Limit', 'agg',
-            'With', 'with', 'as', 'by', 'on', 'from', 'into', 'describe', 'describe_all', 'Stats', 'stats',
-            'select', 'drop_na', 'fill_na', 'WHEN', 'CASE', 'END', 'THEN', 'ELSE', 'create_feature', 'Visualize'
+            'Load','Transform','Analyze','Use','Describe','Show','Filter','filter','Viz',
+            'Select','Group','group_by','join','drop','Create','Rename','Sort','Limit','agg',
+            'With','with','as','by','on','from','into','describe','describe_all','Stats','stats',
+            'select','drop','drop_na','fill_na','WHEN','CASE','END','THEN','ELSE','create_feature',
+            'Visualize'
         ]);
         const FUNCTIONS = new Set([
-            'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STD', 'VAR', 'MEDIAN', 'MODE',
-            'RANK', 'DENSE_RANK', 'ROW_NUMBER', 'FIRST', 'LAST', 'LAG', 'LEAD', 'NTILE'
+            'COUNT','SUM','AVG','MIN','MAX','STD','VAR','MEDIAN','MODE',
+            'RANK','DENSE_RANK','ROW_NUMBER','FIRST','LAST','LAG','LEAD','NTILE'
         ]);
         const LIB_FUNCTIONS = new Set([
-            'SHAPIRO', 'LILLIEFORS', 'JARQUE_BERA', 'IS_NORMAL',
-            'TTEST', 'TTEST_ONE', 'WELCH_TTEST', 'PAIRED_TTEST',
-            'PEARSON', 'SPEARMAN', 'KENDALL', 'CORR_PVALUE',
-            'ANOVA', 'ANOVA_ONE', 'TUKEY_HSD',
-            'MANNWHITNEY', 'WILCOXON', 'KRUSKAL', 'FRIEDMAN',
-            'CHI2', 'CHI2_TEST', 'FISHER_EXACT', 'CRAMERS_V',
-            'LINEAR_REG', 'MULTIPLE_REG', 'R_SQUARED', 'PREDICT',
-            'AUTOCORR', 'LJUNG_BOX', 'TREND', 'SEASONALITY'
+            'SHAPIRO','LILLIEFORS','JARQUE_BERA','IS_NORMAL',
+            'TTEST','TTEST_ONE','WELCH_TTEST','PAIRED_TTEST',
+            'PEARSON','SPEARMAN','KENDALL','CORR_PVALUE',
+            'ANOVA','ANOVA_ONE','TUKEY_HSD',
+            'MANNWHITNEY','WILCOXON','KRUSKAL','FRIEDMAN',
+            'CHI2','CHI2_TEST','FISHER_EXACT','CRAMERS_V',
+            'LINEAR_REG','MULTIPLE_REG','R_SQUARED','PREDICT',
+            'AUTOCORR','LJUNG_BOX','TREND','SEASONALITY'
         ]);
         const LIB_COMMANDS = new Set([
-            'TestNorm', 'TestCorr', 'TestANOVA', 'TestNonParam',
-            'Regression', 'Contingency', 'TimeSeries'
+            'TestNorm','TestCorr','TestANOVA','TestNonParam',
+            'Regression','Contingency','TimeSeries'
         ]);
-        const OPERATORS_WORD = new Set(['AND', 'OR', 'NOT']);
-        const BOOLEANS = new Set(['true', 'false']);
+        const OPERATORS_WORD = new Set(['AND','OR','NOT']);
+        const BOOLEANS = new Set(['true','false']);
 
-        if (BOOLEANS.has(word)) return 'boolean';
-        if (OPERATORS_WORD.has(word)) return 'operator';
-        if (KEYWORDS.has(word)) return 'keyword';
-
+        if (BOOLEANS.has(word))                           return 'boolean';
+        if (OPERATORS_WORD.has(word))                     return 'operator';
+        if (KEYWORDS.has(word))                           return 'keyword';
+        
         const afterTrimmed = line.slice(afterIdx).trimStart();
         if (afterTrimmed.startsWith('(')) {
-            if (FUNCTIONS.has(word)) return 'function';
-            if (LIB_FUNCTIONS.has(word)) return 'lib-function';
+            if (FUNCTIONS.has(word))                      return 'function';
+            if (LIB_FUNCTIONS.has(word))                  return 'lib-function';
             return 'function-call';
         }
-        if (afterTrimmed.startsWith('=')) return 'variable-assign';
-        if (afterTrimmed.startsWith('{')) return 'object-key';
-        if (LIB_COMMANDS.has(word)) return 'lib-command';
+        
+        if (afterTrimmed.startsWith('=')) {
+            return 'variable-assign';
+        }
+        
+        if (afterTrimmed.startsWith('{')) {
+            return 'object-key';
+        }
+        
+        if (LIB_COMMANDS.has(word))                       return 'lib-command';
         return 'plain';
     }
 
     _renderToken(token) {
         const escaped = this._escapeHtml(token.value);
         switch (token.type) {
-            case 'keyword':
-                return `<span class="dsl-keyword">${escaped}</span>`;
-            case 'function':
-                return `<span class="dsl-function">${escaped}</span>`;
-            case 'lib-function':
-                return `<span class="dsl-lib-function">${escaped}</span>`;
-            case 'lib-command':
-                return `<span class="dsl-lib-command">${escaped}</span>`;
-            case 'string':
-                return `<span class="dsl-string">${escaped}</span>`;
-            case 'number':
-                return `<span class="dsl-number">${escaped}</span>`;
-            case 'boolean':
-                return `<span class="dsl-boolean">${escaped}</span>`;
-            case 'operator':
-                return `<span class="dsl-operator">${escaped}</span>`;
-            case 'bracket':
-                return `<span class="dsl-bracket">${escaped}</span>`;
-            case 'function-call':
-                return `<span class="dsl-function-call">${escaped}</span>`;
-            case 'variable-assign':
-                return `<span class="dsl-variable-assign">${escaped}</span>`;
-            case 'object-key':
-                return `<span class="dsl-object-key">${escaped}</span>`;
-            default:
-                return escaped;
+            case 'keyword':          return `<span class="dsl-keyword">${escaped}</span>`;
+            case 'function':         return `<span class="dsl-function">${escaped}</span>`;
+            case 'lib-function':     return `<span class="dsl-lib-function">${escaped}</span>`;
+            case 'lib-command':      return `<span class="dsl-lib-command">${escaped}</span>`;
+            case 'string':           return `<span class="dsl-string">${escaped}</span>`;
+            case 'number':           return `<span class="dsl-number">${escaped}</span>`;
+            case 'boolean':          return `<span class="dsl-boolean">${escaped}</span>`;
+            case 'operator':         return `<span class="dsl-operator">${escaped}</span>`;
+            case 'bracket':          return `<span class="dsl-bracket">${escaped}</span>`;
+            case 'function-call':    return `<span class="dsl-function-call">${escaped}</span>`;
+            case 'variable-assign':  return `<span class="dsl-variable-assign">${escaped}</span>`;
+            case 'object-key':       return `<span class="dsl-object-key">${escaped}</span>`;
+            default:                 return escaped;
         }
     }
 
     // ============================================================
     // AUTO-COMPLÉTION
     // ============================================================
+
     loadSuggestions() {
         const keywords = [
-            'Load', 'Transform', 'Analyze', 'Use', 'Describe', 'Show', 'Filter', 'Viz',
-            'Select', 'Group', 'group_by', 'join', 'drop', 'Create', 'Rename', 'Sort', 'Limit', 'agg',
-            'With', 'with', 'as', 'by', 'on', 'from', 'into', 'describe', 'describe_all', 'Stats', 'stats',
-            'select', 'drop_na', 'fill_na', 'WHEN', 'CASE', 'END', 'THEN', 'ELSE', 'create_feature'
+            'Load','Transform','Analyze','Use','Describe','Show','Filter','Filter','Viz',
+            'Select','Group','group_by','join','drop','Create','Rename','Sort','Limit','agg',
+            'With','with','as','by','on','from','into','describe','describe_all','Stats','stats',
+            'select','drop','drop_na','fill_na','WHEN','CASE','END','THEN','ELSE','create_feature'
         ];
         const functions = [
-            'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STD', 'VAR', 'MEDIAN', 'MODE',
-            'RANK', 'DENSE_RANK', 'ROW_NUMBER', 'FIRST', 'LAST', 'LAG', 'LEAD', 'NTILE'
+            'COUNT','SUM','AVG','MIN','MAX','STD','VAR','MEDIAN','MODE',
+            'RANK','DENSE_RANK','ROW_NUMBER','FIRST','LAST','LAG','LEAD','NTILE'
         ];
         const libFunctions = [
-            'SHAPIRO', 'LILLIEFORS', 'JARQUE_BERA', 'IS_NORMAL',
-            'TTEST', 'TTEST_ONE', 'WELCH_TTEST', 'PAIRED_TTEST',
-            'PEARSON', 'SPEARMAN', 'KENDALL', 'CORR_PVALUE',
-            'ANOVA', 'ANOVA_ONE', 'TUKEY_HSD',
-            'MANNWHITNEY', 'WILCOXON', 'KRUSKAL', 'FRIEDMAN',
-            'CHI2', 'CHI2_TEST', 'FISHER_EXACT', 'CRAMERS_V',
-            'LINEAR_REG', 'MULTIPLE_REG', 'R_SQUARED', 'PREDICT',
-            'AUTOCORR', 'LJUNG_BOX', 'TREND', 'SEASONALITY'
+            'SHAPIRO','LILLIEFORS','JARQUE_BERA','IS_NORMAL',
+            'TTEST','TTEST_ONE','WELCH_TTEST','PAIRED_TTEST',
+            'PEARSON','SPEARMAN','KENDALL','CORR_PVALUE',
+            'ANOVA','ANOVA_ONE','TUKEY_HSD',
+            'MANNWHITNEY','WILCOXON','KRUSKAL','FRIEDMAN',
+            'CHI2','CHI2_TEST','FISHER_EXACT','CRAMERS_V',
+            'LINEAR_REG','MULTIPLE_REG','R_SQUARED','PREDICT',
+            'AUTOCORR','LJUNG_BOX','TREND','SEASONALITY'
         ];
         const libCommands = [
-            'TestNorm', 'TestCorr', 'TestANOVA', 'TestNonParam',
-            'Regression', 'Contingency', 'TimeSeries'
+            'TestNorm','TestCorr','TestANOVA','TestNonParam',
+            'Regression','Contingency','TimeSeries'
         ];
+
         this.suggestions = [
-            ...keywords.map(k => ({ word: k, type: 'keyword', desc: 'Mot-clé DSL' })),
-            ...functions.map(f => ({ word: f, type: 'function', desc: 'Fonction intégrée' })),
+            ...keywords.map(k => ({ word: k, type: 'keyword',      desc: 'Mot-clé DSL' })),
+            ...functions.map(f => ({ word: f, type: 'function',     desc: 'Fonction intégrée' })),
             ...libFunctions.map(f => ({ word: f, type: 'lib-function', desc: 'Fonction de librairie' })),
-            ...libCommands.map(c => ({ word: c, type: 'lib-command', desc: 'Commande de librairie' }))
+            ...libCommands.map(c => ({ word: c, type: 'lib-command',   desc: 'Commande de librairie' }))
         ];
     }
 
     _getCaretCoords(textarea, pos) {
         const mirror = document.createElement('div');
         const style = window.getComputedStyle(textarea);
+
         const props = [
             'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
             'letterSpacing', 'textTransform', 'wordSpacing', 'tabSize',
@@ -402,6 +402,7 @@ class AnalysisManager {
             'boxSizing', 'whiteSpace', 'overflowWrap', 'wordBreak', 'width'
         ];
         props.forEach(p => { mirror.style[p] = style[p]; });
+
         mirror.style.position = 'absolute';
         mirror.style.visibility = 'hidden';
         mirror.style.top = '-9999px';
@@ -414,16 +415,19 @@ class AnalysisManager {
         const textBefore = textarea.value.slice(0, pos);
         const span = document.createElement('span');
         span.textContent = textarea.value.slice(pos) || '.';
+
         mirror.textContent = textBefore;
         mirror.appendChild(span);
         document.body.appendChild(mirror);
 
         const spanRect = span.getBoundingClientRect();
         const mirrorRect = mirror.getBoundingClientRect();
+
         document.body.removeChild(mirror);
 
         const x = spanRect.left - mirrorRect.left;
         const y = spanRect.top - mirrorRect.top - textarea.scrollTop;
+
         return { x, y };
     }
 
@@ -439,49 +443,56 @@ class AnalysisManager {
 
         const container = document.createElement('div');
         container.className = 'dsl-suggestions';
-        container.id = 'dslSuggestions';
+        container.id        = 'dslSuggestions';
 
         const TYPE_ICON = {
-            'keyword': '🔑',
-            'function': '📊',
+            'keyword':      '🔑',
+            'function':     '📊',
             'lib-function': '📦',
-            'lib-command': '⚡'
+            'lib-command':  '⚡'
         };
 
         matches.forEach((s, index) => {
             const item = document.createElement('div');
-            item.className = 'suggestion-item' + (index === 0 ? ' active' : '');
+            item.className    = 'suggestion-item' + (index === 0 ? ' active' : '');
             item.dataset.word = s.word;
+
             item.innerHTML = `
                 <span class="suggestion-icon">${TYPE_ICON[s.type] || '📌'}</span>
                 <span class="suggestion-word">${s.word}</span>
                 <span class="suggestion-desc">${s.desc}</span>
             `;
+
             item.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 this._insertSuggestion(s.word);
             });
+
             item.addEventListener('mouseenter', () => {
                 container.querySelectorAll('.suggestion-item')
                     .forEach(el => el.classList.remove('active'));
                 item.classList.add('active');
             });
+
             container.appendChild(item);
         });
 
         const caretPos = this.editor.selectionStart;
-        const coords = this._getCaretCoords(this.editor, caretPos);
-        const edRect = this.editor.getBoundingClientRect();
+        const coords   = this._getCaretCoords(this.editor, caretPos);
+        const edRect   = this.editor.getBoundingClientRect();
+
         const wrapper = document.querySelector('.editor-wrapper');
         if (!wrapper) return;
 
         container.style.position = 'absolute';
+
         const wrapRect = wrapper.getBoundingClientRect();
-        let top = (edRect.top - wrapRect.top) + coords.y + parseInt(window.getComputedStyle(this.editor).lineHeight || 22);
+        let top  = (edRect.top - wrapRect.top) + coords.y + parseInt(window.getComputedStyle(this.editor).lineHeight || 22);
         let left = (edRect.left - wrapRect.left) + coords.x;
 
-        container.style.top = top + 'px';
+        container.style.top  = top  + 'px';
         container.style.left = left + 'px';
+
         wrapper.style.position = 'relative';
         wrapper.appendChild(container);
 
@@ -504,16 +515,18 @@ class AnalysisManager {
     }
 
     _insertSuggestion(word) {
-        const textarea = this.editor;
-        const pos = textarea.selectionStart;
-        const text = textarea.value;
+        const textarea  = this.editor;
+        const pos       = textarea.selectionStart;
+        const text      = textarea.value;
+
         let start = pos;
         while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
 
         textarea.value = text.slice(0, start) + word + text.slice(pos);
+
         const newPos = start + word.length;
         textarea.selectionStart = newPos;
-        textarea.selectionEnd = newPos;
+        textarea.selectionEnd   = newPos;
 
         this._hideSuggestions();
         textarea.focus();
@@ -524,8 +537,9 @@ class AnalysisManager {
     // ============================================================
     // GESTION DE L'ÉDITEUR
     // ============================================================
+
     displayAnalysis(name) {
-        if (!name || !this.core.payload.analysis || !this.core.payload.analysis[name]) {
+        if (!name || !this.core.payload.analysis[name]) {
             if (this.editor) this.editor.value = '';
             this._refreshHighlight();
             this.updateLineNumbers();
@@ -553,39 +567,48 @@ class AnalysisManager {
         if (!this.lineNumbers || !this.editor) return;
         const count = this.editor.value.split('\n').length;
         let html = '';
-        for (let i = 1; i <= Math.max(count, 10); i++) html += i + '<br>';
+        for (let i = 1; i <= Math.max(count, 10); i++) {
+            html += i + '<br>';
+        }
         this.lineNumbers.innerHTML = html;
     }
 
     EventListeners() {
         this.updateLineNumbers();
+        
         setTimeout(() => this._syncEditorStyles(), 10);
 
         this.editor.addEventListener('input', () => {
             this.updateLineNumbers();
+
             clearTimeout(this.highlightTimeout);
             this.highlightTimeout = setTimeout(() => this._refreshHighlight(), 80);
 
-            const text = this.editor.value;
-            const pos = this.editor.selectionStart;
-            let start = pos;
+            const text  = this.editor.value;
+            const pos   = this.editor.selectionStart;
+            let start   = pos;
             while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
             const prefix = text.slice(start, pos);
 
-            if (prefix.length >= 2) this._showSuggestions(prefix);
-            else this._hideSuggestions();
+            if (prefix.length >= 2) {
+                this._showSuggestions(prefix);
+            } else {
+                this._hideSuggestions();
+            }
         });
 
         this.editor.addEventListener('scroll', () => {
-            if (this.lineNumbers) this.lineNumbers.scrollTop = this.editor.scrollTop;
+            if (this.lineNumbers) {
+                this.lineNumbers.scrollTop = this.editor.scrollTop;
+            }
         });
 
         this.editor.addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === ' ') {
                 e.preventDefault();
-                const text = this.editor.value;
-                const pos = this.editor.selectionStart;
-                let start = pos;
+                const text  = this.editor.value;
+                const pos   = this.editor.selectionStart;
+                let start   = pos;
                 while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
                 this._showSuggestions(text.slice(start, pos));
                 return;
@@ -597,10 +620,15 @@ class AnalysisManager {
                 e.preventDefault();
                 const items = [...container.querySelectorAll('.suggestion-item')];
                 if (!items.length) return;
+
                 let idx = items.findIndex(el => el.classList.contains('active'));
-                items[idx] ? .classList.remove('active');
-                if (e.key === 'ArrowDown') idx = (idx + 1) % items.length;
-                else idx = (idx - 1 + items.length) % items.length;
+                items[idx]?.classList.remove('active');
+
+                if (e.key === 'ArrowDown') {
+                    idx = (idx + 1) % items.length;
+                } else {
+                    idx = (idx - 1 + items.length) % items.length;
+                }
                 items[idx].classList.add('active');
                 items[idx].scrollIntoView({ block: 'nearest' });
                 return;
@@ -625,7 +653,9 @@ class AnalysisManager {
                 }
             }
 
-            if (e.key === 'Escape') this._hideSuggestions();
+            if (e.key === 'Escape') {
+                this._hideSuggestions();
+            }
         });
 
         this.editor.addEventListener('blur', () => {
@@ -655,14 +685,16 @@ class AnalysisManager {
             });
 
         document.querySelector(".modal-new-analysis .modal-content .btns .add_new")
-            .addEventListener("click", async(e) => {
+            .addEventListener("click", async (e) => {
                 e.preventDefault();
                 const name = document.querySelector(".modal-new-analysis .modal-content .input input").value.trim();
                 if (!name) return;
+
                 if (Object.keys(this.core.payload.analysis).includes(name)) {
                     alert(`L'analyse "${name}" existe déjà.`);
                     return;
                 }
+
                 this.core.payload.analysis[name] = "# Nouvelle analyse\nLoad demo as data\nDescribe demo";
                 this.currentAnalysisName = name;
                 this.displayAnalysis(name);
@@ -674,7 +706,7 @@ class AnalysisManager {
             });
 
         document.querySelector(".modal-delete-analysis .modal-content .btns .delete")
-            .addEventListener("click", async(e) => {
+            .addEventListener("click", async (e) => {
                 e.preventDefault();
                 const name = document.querySelector(".modal-delete-analysis .modal-content .input input").value.trim();
                 this.deleteAnalysis(name);
@@ -683,44 +715,53 @@ class AnalysisManager {
         document.addEventListener("keydown", (e) => {
             if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
                 e.preventDefault();
-                if (this.currentAnalysisName) this.deleteAnalysis(this.currentAnalysisName);
+                if (this.currentAnalysisName) {
+                    this.deleteAnalysis(this.currentAnalysisName);
+                }
             }
         });
 
         document.querySelector(".analysis .left .bottom .box .run")
-            .addEventListener("click", async(e) => {
+            .addEventListener("click", async (e) => {
                 e.preventDefault();
                 await this.runAnalysis();
             });
 
-        if (this.resultSelect) {
-            this.resultSelect.addEventListener('change', (e) => {
-                const selected = e.target.value;
-                if (selected) {
-                    this.showStoredResults(selected);
-                    if (this.core.payload.analysis[selected]) {
-                        this.currentAnalysisName = selected;
-                        this.displayAnalysis(selected);
-                        this.highlightCurrentAnalysis();
-                    }
-                } else {
-                    this.resultContent.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+        this.resultSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (selected) {
+                this.showStoredResults(selected);
+                if (this.core.payload.analysis[selected]) {
+                    this.currentAnalysisName = selected;
+                    this.displayAnalysis(selected);
+                    this.highlightCurrentAnalysis();
                 }
-            });
-        }
+            } else {
+                this.resultContent.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+            }
+        });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && document.fullscreenElement) document.exitFullscreen();
+            if (e.key === 'Escape' && document.fullscreenElement) {
+                document.exitFullscreen();
+            }
         });
     }
 
     // ============================================================
-    // MÉTHODES MÉTIER
+    // MÉTHODES EXISTANTES
     // ============================================================
+
     async deleteAnalysis(name) {
-        if (!this.core.sessionName) { alert("Aucune session selectionnée!"); return; }
+        if (!this.core.sessionName) {
+            alert("Aucune session selectionnée!");
+            return;
+        }
         const names = Object.keys(this.core.payload.analysis);
-        if (!names.includes(name)) { alert(`Le fichier d'analyse "${name}" n'existe pas!`); return; }
+        if (!names.includes(name)) {
+            alert(`Le fichier d'analyse "${name}" n'existe pas!`);
+            return;
+        }
         if (!confirm(`Êtes-vous sûr de vouloir supprimer l'analyse "${name}" ?\nCette action est irréversible !`)) return;
 
         delete this.core.payload.analysis[name];
@@ -735,18 +776,24 @@ class AnalysisManager {
         document.getElementById("modal-delete-analysis").style.display = "none";
         alert(`L'analyse "${name}" supprimée avec succès!`);
 
-        if (this.currentAnalysisName) this.showStoredResults(this.currentAnalysisName);
-        else this.resultContent.innerHTML = '<div class="no-results">Aucune analyse disponible</div>';
+        if (this.currentAnalysisName) {
+            this.showStoredResults(this.currentAnalysisName);
+        } else {
+            this.resultContent.innerHTML = '<div class="no-results">Aucune analyse disponible</div>';
+        }
     }
 
     async saveCurrentAnalysis() {
-        if (!this.currentAnalysisName) { alert('Aucune analyse selectionnée!'); return; }
+        if (!this.currentAnalysisName) {
+            alert('Aucune analyse selectionnée!');
+            return;
+        }
         this.core.payload.analysis[this.currentAnalysisName] = this.editor.value;
         await this.core.save();
     }
 
     async runAnalysis() {
-        const code = this.editor.value;
+        const code   = this.editor.value;
         const settings = this.core.getSettings();
         const runBtn = document.querySelector(".analysis .left .bottom .box .run");
 
@@ -763,7 +810,7 @@ class AnalysisManager {
 
             if (result.success) {
                 this.core.payload = result.datas;
-                this.lastResults = result.messages;
+                this.lastResults  = result.messages;
                 this.core.storeResults(this.currentAnalysisName, result.messages);
                 this.showResultsInResultTab(result.messages, settings);
                 this.displayResultsInAnalysis(result.messages, settings);
@@ -772,7 +819,7 @@ class AnalysisManager {
             } else {
                 const errorResults = result.messages || [{
                     type: 'error',
-                    content: result.errors ? .join('\n') || 'Erreur inconnue'
+                    content: result.errors?.join('\n') || 'Erreur inconnue'
                 }];
                 this.lastResults = errorResults;
                 this.core.storeResults(this.currentAnalysisName, errorResults);
@@ -807,10 +854,12 @@ class AnalysisManager {
         const rightPanel = document.querySelector(".analysis .right");
         if (!rightPanel) return;
         rightPanel.innerHTML = "";
+
         if (!results || results.length === 0) {
             rightPanel.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
             return;
         }
+
         const container = document.createElement("div");
         container.className = "evaluator-results";
         this.buildResultSections(container, this.groupResults(results));
@@ -819,28 +868,20 @@ class AnalysisManager {
 
     groupResults(results) {
         const grouped = {
-            table: [],
-            analysis: [],
-            stats: [],
-            describe: [],
-            describe_all: [],
-            summary: [],
-            svg: [],
-            info: [],
-            success: [],
-            error: [],
-            lib_command: []
+            table: [], analysis: [], stats: [], describe: [],
+            describe_all: [], summary: [], svg: [], info: [],
+            success: [], error: [], lib_command: []
         };
         results.forEach(result => {
             if (result.type === 'svg') {
                 grouped.svg.push(result);
-            } else if (result.type === 'analysis' && result.content ? .type === 'stats') {
+            } else if (result.type === 'analysis' && result.content?.type === 'stats') {
                 grouped.stats.push(result);
-            } else if (result.type === 'analysis' && result.content ? .type === 'describe') {
+            } else if (result.type === 'analysis' && result.content?.type === 'describe') {
                 grouped.describe.push(result.content);
-            } else if (result.type === 'analysis' && result.content ? .type === 'describe_all') {
+            } else if (result.type === 'analysis' && result.content?.type === 'describe_all') {
                 grouped.describe_all.push(result.content);
-            } else if (result.type === 'analysis' && result.content ? .type === 'summary') {
+            } else if (result.type === 'analysis' && result.content?.type === 'summary') {
                 grouped.summary.push(result.content);
             } else if (result.type === 'lib_command') {
                 grouped.lib_command.push(result);
@@ -854,15 +895,15 @@ class AnalysisManager {
     }
 
     buildResultSections(container, grouped) {
-        if (grouped.error.length > 0) container.appendChild(createErrorSection(grouped.error));
-        if (grouped.svg.length > 0) container.appendChild(createSVGSection(grouped.svg));
-        if (grouped.lib_command.length > 0) container.appendChild(createLibCommandSection(grouped.lib_command));
-        if (grouped.table.length > 0) container.appendChild(createTableSection(grouped.table));
-        grouped.summary.forEach(s => container.appendChild(createSummarySection(s)));
+        if (grouped.error.length > 0)        container.appendChild(createErrorSection(grouped.error));
+        if (grouped.svg.length > 0)          container.appendChild(createSVGSection(grouped.svg));
+        if (grouped.lib_command.length > 0)  container.appendChild(createLibCommandSection(grouped.lib_command));
+        if (grouped.table.length > 0)        container.appendChild(createTableSection(grouped.table));
+        grouped.summary.forEach(s  => container.appendChild(createSummarySection(s)));
         grouped.describe.forEach(d => container.appendChild(createDescribeSection(d)));
         grouped.describe_all.forEach(d => container.appendChild(createDescribeAllSection(d)));
-        if (grouped.analysis.length > 0) container.appendChild(createAnalysisSection(grouped.analysis));
-        if (grouped.stats.length > 0) container.appendChild(createStatsSection(grouped.stats));
+        if (grouped.analysis.length > 0)     container.appendChild(createAnalysisSection(grouped.analysis));
+        if (grouped.stats.length > 0)        container.appendChild(createStatsSection(grouped.stats));
         if (grouped.success.length > 0 || grouped.info.length > 0) {
             container.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
         }
@@ -923,6 +964,7 @@ class AnalysisManager {
     populateResultSelect() {
         const names = Object.keys(this.core.payload.analysis);
         const withResults = this.core.getAnalysesWithResults();
+
         this.resultSelect.innerHTML = '<option value="">-- Sélectionner une analyse --</option>';
         for (const name of names) {
             const opt = document.createElement("option");
@@ -938,6 +980,7 @@ class AnalysisManager {
 // ============================================================
 // FONCTIONS D'AFFICHAGE DES RÉSULTATS
 // ============================================================
+
 function displayEvaluatorResults(results, settings = {}, container = null) {
     const target = container || document.querySelector(".analysis .right");
     if (!target) return;
@@ -952,29 +995,21 @@ function displayEvaluatorResults(results, settings = {}, container = null) {
     wrap.className = "evaluator-results";
 
     const grouped = {
-        table: [],
-        analysis: [],
-        stats: [],
-        describe: [],
-        describe_all: [],
-        summary: [],
-        svg: [],
-        info: [],
-        success: [],
-        error: [],
-        lib_command: []
+        table: [], analysis: [], stats: [], describe: [],
+        describe_all: [], summary: [], svg: [], info: [],
+        success: [], error: [], lib_command: []
     };
 
     results.forEach(r => {
         if (r.type === 'svg') {
             grouped.svg.push(r);
-        } else if (r.type === 'analysis' && r.content ? .type === 'stats') {
+        } else if (r.type === 'analysis' && r.content?.type === 'stats') {
             grouped.stats.push(r);
-        } else if (r.type === 'analysis' && r.content ? .type === 'describe') {
+        } else if (r.type === 'analysis' && r.content?.type === 'describe') {
             grouped.describe.push(r.content);
-        } else if (r.type === 'analysis' && r.content ? .type === 'describe_all') {
+        } else if (r.type === 'analysis' && r.content?.type === 'describe_all') {
             grouped.describe_all.push(r.content);
-        } else if (r.type === 'analysis' && r.content ? .type === 'summary') {
+        } else if (r.type === 'analysis' && r.content?.type === 'summary') {
             grouped.summary.push(r.content);
         } else if (r.type === 'lib_command') {
             grouped.lib_command.push(r);
@@ -985,15 +1020,15 @@ function displayEvaluatorResults(results, settings = {}, container = null) {
         }
     });
 
-    if (grouped.error.length > 0) wrap.appendChild(createErrorSection(grouped.error));
-    if (grouped.svg.length > 0) wrap.appendChild(createSVGSection(grouped.svg));
-    if (grouped.lib_command.length > 0) wrap.appendChild(createLibCommandSection(grouped.lib_command));
-    if (grouped.table.length > 0) wrap.appendChild(createTableSection(grouped.table));
-    grouped.summary.forEach(s => wrap.appendChild(createSummarySection(s)));
+    if (grouped.error.length > 0)        wrap.appendChild(createErrorSection(grouped.error));
+    if (grouped.svg.length > 0)          wrap.appendChild(createSVGSection(grouped.svg));
+    if (grouped.lib_command.length > 0)  wrap.appendChild(createLibCommandSection(grouped.lib_command));
+    if (grouped.table.length > 0)        wrap.appendChild(createTableSection(grouped.table));
+    grouped.summary.forEach(s  => wrap.appendChild(createSummarySection(s)));
     grouped.describe.forEach(d => wrap.appendChild(createDescribeSection(d)));
     grouped.describe_all.forEach(d => wrap.appendChild(createDescribeAllSection(d)));
-    if (grouped.analysis.length > 0) wrap.appendChild(createAnalysisSection(grouped.analysis));
-    if (grouped.stats.length > 0) wrap.appendChild(createStatsSection(grouped.stats));
+    if (grouped.analysis.length > 0)     wrap.appendChild(createAnalysisSection(grouped.analysis));
+    if (grouped.stats.length > 0)        wrap.appendChild(createStatsSection(grouped.stats));
     if (grouped.success.length > 0 || grouped.info.length > 0) {
         wrap.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
     }
@@ -1002,11 +1037,14 @@ function displayEvaluatorResults(results, settings = {}, container = null) {
 }
 
 // ============================================================
-// FORMAT COMPLEXE
+// FORMAT COMPLEX RESULT - VERSION AMÉLIORÉE
 // ============================================================
+
 function formatComplexResult(obj) {
     if (!obj || typeof obj !== 'object') return String(obj);
+    
     let html = '<div class="complex-result">';
+    
     if (Array.isArray(obj)) {
         if (obj.length === 0) {
             html += '<div class="empty-array">📭 Tableau vide</div>';
@@ -1037,10 +1075,13 @@ function formatComplexResult(obj) {
     } else {
         const entries = Object.entries(obj);
         const hasNested = entries.some(([_, v]) => v && typeof v === 'object');
+        
         html += `<div class="object-result ${hasNested ? 'nested' : 'flat'}">`;
         html += `<div class="object-header">📄 Objet (${entries.length} propriétés)</div>`;
-        const simpleProps  = entries.filter(([_, v]) => !v || typeof v !== 'object');
+        
+        const simpleProps = entries.filter(([_, v]) => !v || typeof v !== 'object');
         const complexProps = entries.filter(([_, v]) => v && typeof v === 'object');
+        
         if (simpleProps.length > 0) {
             html += '<div class="object-simple-props">';
             simpleProps.forEach(([k, v]) => {
@@ -1051,6 +1092,7 @@ function formatComplexResult(obj) {
             });
             html += '</div>';
         }
+        
         if (complexProps.length > 0) {
             html += '<div class="object-complex-props">';
             complexProps.forEach(([k, v]) => {
@@ -1066,16 +1108,22 @@ function formatComplexResult(obj) {
             });
             html += '</div>';
         }
+        
         html += '</div>';
     }
+    
     html += '</div>';
     return html;
 }
 
 function formatSimpleValue(value) {
-    if (value === null || value === undefined) return '<span class="null-value">NULL</span>';
+    if (value === null || value === undefined) {
+        return '<span class="null-value">NULL</span>';
+    }
     if (typeof value === 'number') {
-        if (Number.isInteger(value)) return `<span class="number-value">${value}</span>`;
+        if (Number.isInteger(value)) {
+            return `<span class="number-value">${value}</span>`;
+        }
         return `<span class="number-value">${value.toFixed(6)}</span>`;
     }
     if (typeof value === 'boolean') {
@@ -1100,15 +1148,28 @@ function escapeHtml(text) {
 
 function createDataframePreview(df) {
     if (!df.preview || df.preview.length === 0) return '';
+    
     let html = '<div class="dataframe-preview"><table class="dataframe-table"><thead><tr>';
     html += '<th class="row-header">#</th>';
-    if (df.columns) df.columns.forEach(col => { html += `<th>${escapeHtml(col)}</th>`; });
+    if (df.columns) {
+        df.columns.forEach(col => {
+            html += `<th>${escapeHtml(col)}</th>`;
+        });
+    }
     html += '</tr></thead><tbody>';
+    
     df.preview.forEach((row, idx) => {
-        html += `<tr><td class="row-index">${idx + 1}</td>`;
-        if (df.columns) df.columns.forEach(col => { html += `<td>${formatSimpleValue(row[col])}</td>`; });
+        html += `<tr>`;
+        html += `<td class="row-index">${idx + 1}</td>`;
+        if (df.columns) {
+            df.columns.forEach(col => {
+                const val = row[col];
+                html += `<td>${formatSimpleValue(val)}</td>`;
+            });
+        }
         html += `</tr>`;
     });
+    
     html += '</tbody></table>';
     if (df.shape && df.shape[0] > df.preview.length) {
         html += `<div class="dataframe-more">... et ${df.shape[0] - df.preview.length} lignes supplémentaires</div>`;
@@ -1118,8 +1179,9 @@ function createDataframePreview(df) {
 }
 
 // ============================================================
-// SECTIONS
+// SECTIONS DE RÉSULTATS
 // ============================================================
+
 function createLibCommandSection(libCommands) {
     const section = document.createElement("div");
     section.className = "results-section lib-command-section";
@@ -1136,12 +1198,15 @@ function createLibCommandSection(libCommands) {
 
         const header = document.createElement("div");
         header.className = "lib-command-header";
+
         const nameSpan = document.createElement("span");
         nameSpan.className = "lib-command-name";
         nameSpan.textContent = content.command || 'Commande inconnue';
+
         const srcSpan = document.createElement("span");
         srcSpan.className = "lib-command-source";
         srcSpan.textContent = `📁 ${content.source || '?'}`;
+
         header.appendChild(nameSpan);
         header.appendChild(srcSpan);
 
@@ -1151,6 +1216,7 @@ function createLibCommandSection(libCommands) {
             b.textContent = `Colonnes: ${content.columns.join(', ')}`;
             header.appendChild(b);
         }
+
         if (content.kwargs && Object.keys(content.kwargs).length > 0) {
             const kStr = Object.entries(content.kwargs).map(([k,v]) => {
                 if (typeof v === 'string') return `${k}="${v}"`;
@@ -1162,12 +1228,14 @@ function createLibCommandSection(libCommands) {
             b.textContent = `Paramètres: ${kStr}`;
             header.appendChild(b);
         }
+
         if (content.alias) {
             const b = document.createElement("span");
             b.className = "lib-command-badge alias";
             b.textContent = `→ ${content.alias}`;
             header.appendChild(b);
         }
+
         const rtBadge = document.createElement("span");
         rtBadge.className = `lib-command-badge result-type ${content.result_type === 'dataframe' ? 'dataframe' : 'value'}`;
         rtBadge.textContent = content.result_type === 'dataframe' ? '📊 DataFrame' : '📈 Résultat';
@@ -1202,7 +1270,7 @@ function createLibCommandSection(libCommands) {
                 tr.appendChild(tdI);
                 (content.columns_list || []).forEach(col => {
                     const td = document.createElement("td");
-                    const v = row[col];
+                    const v  = row[col];
                     if (v === null || v === undefined)   { td.textContent = "NULL"; td.className = "null-value"; }
                     else if (typeof v === 'boolean')     { td.textContent = v ? "✓" : "✗"; td.className = v ? "boolean-true" : "boolean-false"; }
                     else if (typeof v === 'number')      { td.textContent = v; td.className = "number-value"; }
@@ -1245,6 +1313,7 @@ function createLibCommandSection(libCommands) {
             rc.appendChild(rv);
             card.appendChild(rc);
         }
+
         section.appendChild(card);
     });
     return section;
@@ -1258,6 +1327,7 @@ function createErrorSection(errors) {
     title.innerHTML = '❌ Erreurs';
     section.appendChild(title);
     addSectionCopyButton(title, () => section);
+
     errors.forEach(error => {
         const card = document.createElement("div");
         card.className = "error-card";
@@ -1315,7 +1385,7 @@ function createTableSection(tables) {
                 tr.appendChild(tdI);
                 table.content.columns.forEach(col => {
                     const td = document.createElement("td");
-                    const v = row[col];
+                    const v  = row[col];
                     if (v === null || v === undefined)  { td.textContent = "NULL"; td.className = "null-value"; }
                     else if (typeof v === 'boolean')    { td.textContent = v ? "✓" : "✗"; td.className = v ? "boolean-true" : "boolean-false"; }
                     else if (typeof v === 'number')     { td.textContent = v; td.className = "number-value"; }
@@ -1369,6 +1439,7 @@ function createAnalysisSection(analyses) {
             });
             card.appendChild(grid);
         }
+
         if (analysis.content.options && Object.keys(analysis.content.options).length > 0) {
             const opt = document.createElement("div");
             opt.className = "analysis-options";
@@ -1388,6 +1459,7 @@ function createInfoSection(messages) {
     title.innerHTML = 'ℹ️ Informations';
     section.appendChild(title);
     addSectionCopyButton(title, () => section);
+
     messages.forEach(msg => {
         const card = document.createElement("div");
         card.className = `info-card ${msg.type}`;
@@ -1457,7 +1529,7 @@ function createDescribeSection(results) {
             row.appendChild(tdM);
             Object.keys(data).forEach(col => {
                 const td = document.createElement("td");
-                const v = data[col]?.[m.key];
+                const v  = data[col]?.[m.key];
                 if (v === undefined || v === null || (typeof v === 'number' && isNaN(v))) {
                     td.textContent = "-"; td.className = "null-value";
                 } else {
@@ -1605,6 +1677,7 @@ function createDescribeAllSection(results) {
         em.textContent = "Aucune colonne numérique";
         numC.appendChild(em);
     }
+
     if (catCols.length > 0) {
         const g = document.createElement("div");
         g.className = "stats-cards-grid";
@@ -1628,6 +1701,7 @@ function createDescribeAllSection(results) {
         catTab.classList.add('active'); numTab.classList.remove('active');
         catC.classList.add('active');   numC.classList.remove('active');
     });
+
     return section;
 }
 
@@ -1645,11 +1719,11 @@ function createSummarySection(results) {
     grid.className = "summary-grid";
 
     [
-        { label:'Lignes',                 value: data.shape?.[0] },
-        { label:'Colonnes',               value: data.shape?.[1] },
-        { label:'Total cellules',         value: data.total_cells },
-        { label:'Cellules manquantes',    value: data.missing_cells },
-        { label:'Colonnes numériques',    value: data.numeric_columns },
+        { label:'Lignes',               value: data.shape?.[0] },
+        { label:'Colonnes',             value: data.shape?.[1] },
+        { label:'Total cellules',       value: data.total_cells },
+        { label:'Cellules manquantes',  value: data.missing_cells },
+        { label:'Colonnes numériques',  value: data.numeric_columns },
         { label:'Colonnes catégorielles', value: data.categorical_columns }
     ].forEach(m => {
         const card = document.createElement("div");
@@ -1705,11 +1779,6 @@ function createSVGSection(svgs) {
         header.innerHTML = `<span class="svg-title">${svg.content?.title || 'Graphique'}</span>`;
         card.appendChild(header);
 
-        const container = document.createElement("div");
-        container.className = "svg-container";
-        container.innerHTML = svg.content?.content || '';
-        card.appendChild(container);
-
         const controls = document.createElement("div");
         controls.className = "svg-controls";
 
@@ -1726,10 +1795,19 @@ function createSVGSection(svgs) {
         controls.appendChild(fsBtn);
         card.appendChild(controls);
 
+        const container = document.createElement("div");
+        container.className = "svg-container";
+        container.innerHTML = svg.content?.content || '';
+        card.appendChild(container);
+
         section.appendChild(card);
     });
     return section;
 }
+
+// ============================================================
+// CREATE STATS SECTION - VERSION AMÉLIORÉE
+// ============================================================
 
 function createStatsSection(stats) {
     const section = document.createElement("div");
@@ -1746,14 +1824,18 @@ function createStatsSection(stats) {
     stats.forEach(stat => {
         const card = document.createElement("div");
         card.className = "stats-card";
+        
         const header = document.createElement("div");
         header.className = "stats-header";
+        
         const nameSpan = document.createElement("span");
         nameSpan.className = "stats-name";
         nameSpan.textContent = stat.content?.name || 'Analyse statistique';
+        
         const targetSpan = document.createElement("span");
         targetSpan.className = "stats-target";
         targetSpan.textContent = `cible: ${stat.content?.target || '?'}`;
+        
         header.appendChild(nameSpan);
         header.appendChild(targetSpan);
         card.appendChild(header);
@@ -1764,17 +1846,20 @@ function createStatsSection(stats) {
         if (stat.content?.results) {
             const resultsGrid = document.createElement("div");
             resultsGrid.className = "stats-results-grid";
+            
             const entries = Object.entries(stat.content.results);
+            
+            // Grouper les résultats par type
             const simpleValues = [];
             const pValues = [];
             const confidenceIntervals = [];
             const complexValues = [];
-
+            
             entries.forEach(([k, v]) => {
                 const keyLower = k.toLowerCase();
-                if (keyLower.includes('pvalue') || keyLower.includes('p_value') || keyLower.includes('p-val')) {
+                if (keyLower.includes('pvalue') || keyLower.includes('p_value') || keyLower.includes('p-val') || keyLower.includes('pvalue_')) {
                     pValues.push([k, v]);
-                } else if (keyLower.includes('ci') || keyLower.includes('interval') || keyLower.includes('conf_int')) {
+                } else if (keyLower.includes('ci') || keyLower.includes('interval') || keyLower.includes('conf_int') || keyLower.includes('confidence')) {
                     confidenceIntervals.push([k, v]);
                 } else if (typeof v === 'object' && v !== null) {
                     complexValues.push([k, v]);
@@ -1782,15 +1867,19 @@ function createStatsSection(stats) {
                     simpleValues.push([k, v]);
                 }
             });
-
+            
+            // Valeurs simples
             simpleValues.forEach(([k, v]) => {
                 const item = document.createElement("div");
                 item.className = "stats-result-item";
+                
                 const keySpan = document.createElement("span");
                 keySpan.className = "result-key";
                 keySpan.textContent = k.replace(/_/g, ' ');
+                
                 const valueSpan = document.createElement("span");
                 valueSpan.className = "result-value";
+                
                 if (typeof v === 'number') {
                     valueSpan.textContent = Number.isInteger(v) ? v : v.toFixed(6);
                     valueSpan.classList.add("number-value");
@@ -1799,103 +1888,141 @@ function createStatsSection(stats) {
                     valueSpan.classList.add("null-value");
                 } else if (typeof v === 'boolean') {
                     valueSpan.textContent = v ? "✅ Vrai" : "❌ Faux";
+                    valueSpan.classList.add("boolean-value");
                 } else {
                     valueSpan.textContent = String(v);
                 }
+                
                 item.appendChild(keySpan);
                 item.appendChild(valueSpan);
                 resultsGrid.appendChild(item);
             });
-
-            pValues.forEach(([k, v]) => {
-                const item = document.createElement("div");
-                item.className = "stats-result-item p-value";
-                const keySpan = document.createElement("span");
-                keySpan.className = "result-key";
-                keySpan.textContent = k.replace(/_/g, ' ');
-                const valueSpan = document.createElement("span");
-                valueSpan.className = "result-value";
-                if (typeof v === 'number') {
-                    valueSpan.textContent = Number.isInteger(v) ? v : v.toFixed(6);
-                    valueSpan.classList.add("number-value");
-                    if (v < 0.05) { valueSpan.style.color = '#48bb78'; valueSpan.style.fontWeight = 'bold'; }
-                    else if (v < 0.1) { valueSpan.style.color = '#ed8936'; valueSpan.style.fontWeight = 'bold'; }
-                    else { valueSpan.style.color = '#f56565'; }
-                } else {
-                    valueSpan.textContent = String(v);
-                }
-                item.appendChild(keySpan);
-                item.appendChild(valueSpan);
-                resultsGrid.appendChild(item);
-            });
-
-            confidenceIntervals.forEach(([k, v]) => {
-                const item = document.createElement("div");
-                item.className = "stats-result-item confidence-interval";
-                const keySpan = document.createElement("span");
-                keySpan.className = "result-key";
-                keySpan.textContent = k.replace(/_/g, ' ');
-                const valueSpan = document.createElement("span");
-                valueSpan.className = "result-value";
-                if (Array.isArray(v) && v.length === 2) {
-                    const lower = typeof v[0] === 'number' ? v[0].toFixed(4) : v[0];
-                    const upper = typeof v[1] === 'number' ? v[1].toFixed(4) : v[1];
-                    valueSpan.textContent = `[${lower}, ${upper}]`;
-                    valueSpan.style.color = '#4299e1';
-                    valueSpan.style.fontWeight = 'bold';
-                } else if (typeof v === 'object' && v !== null) {
+            
+            // P-values avec mise en évidence
+            if (pValues.length > 0) {
+                pValues.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item p-value";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
+                    
+                    if (typeof v === 'number') {
+                        const val = Number.isInteger(v) ? v : v.toFixed(6);
+                        valueSpan.textContent = val;
+                        valueSpan.classList.add("number-value");
+                        
+                        if (v < 0.05) {
+                            valueSpan.style.color = '#48bb78';
+                            valueSpan.style.fontWeight = 'bold';
+                        } else if (v < 0.1) {
+                            valueSpan.style.color = '#ed8936';
+                            valueSpan.style.fontWeight = 'bold';
+                        } else {
+                            valueSpan.style.color = '#f56565';
+                        }
+                    } else {
+                        valueSpan.textContent = String(v);
+                    }
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
+            // Intervalles de confiance
+            if (confidenceIntervals.length > 0) {
+                confidenceIntervals.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item confidence-interval";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
+                    
+                    if (Array.isArray(v) && v.length === 2) {
+                        const lower = typeof v[0] === 'number' ? v[0].toFixed(4) : v[0];
+                        const upper = typeof v[1] === 'number' ? v[1].toFixed(4) : v[1];
+                        valueSpan.textContent = `[${lower}, ${upper}]`;
+                        valueSpan.style.color = '#4299e1';
+                        valueSpan.style.fontWeight = 'bold';
+                    } else if (typeof v === 'object' && v !== null) {
+                        valueSpan.innerHTML = formatComplexResult(v);
+                    } else {
+                        valueSpan.textContent = String(v);
+                    }
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
+            // Valeurs complexes
+            if (complexValues.length > 0) {
+                complexValues.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item complex";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
                     valueSpan.innerHTML = formatComplexResult(v);
-                } else {
-                    valueSpan.textContent = String(v);
-                }
-                item.appendChild(keySpan);
-                item.appendChild(valueSpan);
-                resultsGrid.appendChild(item);
-            });
-
-            complexValues.forEach(([k, v]) => {
-                const item = document.createElement("div");
-                item.className = "stats-result-item complex";
-                const keySpan = document.createElement("span");
-                keySpan.className = "result-key";
-                keySpan.textContent = k.replace(/_/g, ' ');
-                const valueSpan = document.createElement("span");
-                valueSpan.className = "result-value";
-                valueSpan.innerHTML = formatComplexResult(v);
-                item.appendChild(keySpan);
-                item.appendChild(valueSpan);
-                resultsGrid.appendChild(item);
-            });
-
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
             body.appendChild(resultsGrid);
         }
 
+        // Métriques supplémentaires
         if (stat.content?.metrics) {
             const metricsDiv = document.createElement("div");
             metricsDiv.className = "stats-metrics";
+            
             Object.entries(stat.content.metrics).forEach(([k, v]) => {
                 const metric = document.createElement("span");
                 metric.className = "stats-metric";
+                
                 const label = document.createElement("span");
                 label.textContent = k + ': ';
+                
                 const value = document.createElement("span");
                 value.className = "metric-value";
                 value.textContent = typeof v === 'number' ? v.toFixed(4) : String(v);
+                
                 if (typeof v === 'number') {
                     if (v > 0.8) value.classList.add('high');
                     else if (v > 0.5) value.classList.add('medium');
                     else value.classList.add('low');
                 }
+                
                 metric.appendChild(label);
                 metric.appendChild(value);
                 metricsDiv.appendChild(metric);
             });
+            
             body.appendChild(metricsDiv);
         }
 
         card.appendChild(body);
         grid.appendChild(card);
     });
+
     section.appendChild(grid);
     return section;
 }
@@ -1903,6 +2030,7 @@ function createStatsSection(stats) {
 // ============================================================
 // UTILITAIRES COPIE
 // ============================================================
+
 function inlineComputedStyles(source, clone) {
     const PROPS = [
         'color','background-color','background','font-weight','font-style',
@@ -1941,6 +2069,7 @@ async function copyElementToClipboard(element, btn) {
         } else {
             throw new Error('Presse-papiers non disponible');
         }
+
         if (btn) {
             const orig = btn.innerHTML;
             btn.innerHTML = '✅ Copié !';
@@ -1975,6 +2104,7 @@ function addSectionCopyButton(titleEl, contentGetter) {
 // ============================================================
 // SVG : TÉLÉCHARGEMENT & PLEIN ÉCRAN
 // ============================================================
+
 function downloadSVGAsPNG(container, titleHint) {
     const svg = container.querySelector('svg');
     if (!svg) { alert("Impossible de trouver le graphique"); return; }
@@ -2046,6 +2176,7 @@ function downloadSVGAsPNG(container, titleHint) {
                 setTimeout(() => URL.revokeObjectURL(pngUrl), 200);
             }, 'image/png');
         };
+
         img.onerror = () => { URL.revokeObjectURL(url); alert("Erreur chargement SVG"); };
         img.src = url;
     } catch (err) {
@@ -2085,14 +2216,9 @@ function toggleFullscreen(container) {
     }
 }
 
-// Legacy shims (compat ancien code)
 window.downloadSVG = (btn) => {
     const card = btn.closest('.svg-card');
     if (card) downloadSVGAsPNG(card.querySelector('.svg-container'), card.querySelector('.svg-title')?.textContent);
-};
-window.copySVG = (btn) => {
-    // Ancienne API — on redirige vers le téléchargement PNG
-    window.downloadSVG(btn);
 };
 window.toggleFullscreen = (btn) => {
     const card = btn.closest('.svg-card');
@@ -2102,6 +2228,7 @@ window.toggleFullscreen = (btn) => {
 // ============================================================
 // EXPORT & INIT
 // ============================================================
+
 export { displayEvaluatorResults };
 
 const analysisManager = new AnalysisManager();

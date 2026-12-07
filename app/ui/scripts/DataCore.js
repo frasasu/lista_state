@@ -3,7 +3,7 @@ export const DataCore = {
     payload: {
         tables: {},
         analysis: {},
-        analysis_results: {}, // [NOUVEAU] Stockage des résultats d'analyse
+        analysis_results: {},  // [NOUVEAU] Stockage des résultats d'analyse
         // 2 réglages simples 
         settings: {
             theme: 'dark',
@@ -96,8 +96,8 @@ export const DataCore = {
             return [];
         }
         return Object.keys(this.payload.analysis_results).filter(
-            name => this.payload.analysis_results[name] &&
-            this.payload.analysis_results[name].length > 0
+            name => this.payload.analysis_results[name] && 
+                    this.payload.analysis_results[name].length > 0
         );
     },
 
