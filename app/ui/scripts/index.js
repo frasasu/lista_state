@@ -156,13 +156,23 @@ class DataTableManager {
         }
         // Helper pour afficher les valeurs de manière appropriée
     formatCellValue(value) {
-        if (value === null) {
-            return "⚪"; // Symbole pour valeur manquante
+            if (value === null) {
+                return "⚪"; // Symbole pour valeur manquante
+            }
+            if (value === "") {
+                return "␣"; // Symbole pour chaîne vide (optionnel)
+            }
+            return String(value);
         }
-        if (value === "") {
-            return "␣"; // Symbole pour chaîne vide (optionnel)
+        // Helper pour parser les valeurs depuis l'affichage
+    parseCellValue(textContent) {
+        if (textContent === "⚪") {
+            return null; // Valeur manquante
         }
-        return String(value);
+        if (textContent === "␣") {
+            return null; // Valeur manquante
+        }
+        return textContent; // Valeur normale
     }
 
 
