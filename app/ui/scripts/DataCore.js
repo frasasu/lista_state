@@ -59,11 +59,25 @@ export const DataCore = {
      * @param {string} analysisName - Nom de l'analyse
      * @returns {Array|null} - Résultats ou null si non trouvés
      */
+
     getResults(analysisName) {
         if (!this.payload.analysis_results) {
             return null;
         }
         return this.payload.analysis_results[analysisName] || null;
+    },
+
+    /**
+     * Vérifie si une analyse a des résultats
+     * @param {string} analysisName - Nom de l'analyse
+     * @returns {boolean}
+     */
+    hasResults(analysisName) {
+        if (!this.payload.analysis_results) {
+            return false;
+        }
+        const results = this.payload.analysis_results[analysisName];
+        return results && results.length > 0;
     },
 
     /**
