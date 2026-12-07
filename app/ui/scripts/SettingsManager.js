@@ -70,6 +70,30 @@ class SettingsManager {
             this.showNotification('Erreur lors de la réinitialisation', 'error');
         }
     }
+    applySettings() {
+        this.applyTheme();
+        this.applyEditorFontSize();
+
+        document.dispatchEvent(new CustomEvent('settings-changed', {
+            detail: this.getSettings()
+        }));
+    }
+    applyTheme() {
+        const settings = this.getSettings();
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = settings.theme === 'dark' || (settings.theme === 'system' && prefersDark);
+
+        document.body.classList.toggle('dark-theme', isDark);
+    }
+    applyEditorFontSize() {
+        const editor = document.getElementById('editor-r');
+        if (!editor) return;
+
+        const settings = this.getSettings();
+        editor.style.fontSize = `${settings.editorFontSize}px`;
+    }
+
+
 
 
 }
