@@ -106,7 +106,16 @@ class SettingsManager {
         }, 3000);
     }
 
-
-
-
+    setupEventListeners() {
+        document.addEventListener('keydown', (e) => {
+            const settingsTab = document.getElementById('settings');
+            if (e.ctrlKey && e.key === 's' && settingsTab && settingsTab.classList.contains('active')) {
+                e.preventDefault();
+                this.saveSettings();
+            }
+        });
+    }
 }
+
+const settingsManager = new SettingsManager();
+export default settingsManager;
