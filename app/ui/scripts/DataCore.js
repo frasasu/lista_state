@@ -23,6 +23,9 @@ export const DataCore = {
             };
         }
     },
+    async save() {
+        return await pywebview.api.save_as(this.payload);
+    },
 
 };
 //Export par defaut pour la comptabilite
