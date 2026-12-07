@@ -280,3 +280,10 @@ class LibEngine:
         if name in self._loaded:
             return self._loaded[name]['path']
         return None
+
+    
+class LibNotFoundError(Exception): #pour la gestion des erreurs lors de l'activation d'une librairie non installée
+    pass
+
+def get_engine() -> LibEngine:
+    return LibEngine.instance()
