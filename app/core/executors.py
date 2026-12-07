@@ -197,8 +197,101 @@ class Evaluator:
         except LibNotFoundError as e:
             self.add_output("error", str(e), self.current_line)
 
+    def evaluate_lib_command(self, command: Dict[str, Any]):
+            """
+            Evalue une commande de librairie
+            Ex: TestNorm data [salaire, age] with alpha=0.05
+            """
+            cmd_name = command.get("command")
+            source = command.get("source")
+            columns = command.get("columns", [])
+            kwargs = command.get("kwargs", {})
+            alias = command.get("alias")
 
-           
+            self.add_output("info", f"Exécution de la commande '{cmd_name}' sur '{source}'...", self.current_line)
+
+            cmd_fn = self.lib_engine.get_command(cmd_name)
+            if cmd_fn is None:
+                self.add_output("error", 
+                    f"Commande '{cmd_name}' inconnue ou librairie non activée.\n"
+                    f"Ajoutez 'Use <nom_lib>' avant cette commande.\n"
+                    f"Librairies actives : {self.lib_engine._active_libs}", 
+                    self.current_line)
+                return
+
+            df = None
+            if source in self.transformed_tables:
+                df = self.transformed_tables[source]
+            elif source in self.current_tables:
+                df = self.current_tables[source]
+            elif source in self.variables:
+                df = self.variables[source]
+            else:
+                self.add_output("error", f"Table '{source}' introuvable. Chargez-la avec Load d'abord.", self.current_line)
+                return
+            try:
+                result=cmd_fn(
+                    df=df,
+                    columns=columns,
+                    **kwargs
+                )
+
+                if alias:
+                    if isinstance(result,SimpleDataFrame):
+                        self.transformed_tables[alias]=result
+                        self.current_tables[alias]=result
+                        self.add_output("success", f"Résultat de '{cmd_name}' stocké dans la table '{alias}'", self.current_line)
+                    else:
+                        self.variables[alias]=result
+                        self.add_output("success", f"Résultat de '{cmd_name}' stocké dans la variable '{alias}'", self.current_line)
+
+                lib_result={
+                    "command": cmd_name,
+                    "source": source,
+                    "columns": columns,
+                    "kwargs": kwargs,
+                    "alias": alias,
+                    "result_type": "dataframe" if isinstance(result,SimpleDataFrame) else "value",
+                
+                }
+
+                if isinstance(result,SimpleDataFrame):
+                    preview=result.head(10).to_dict(orient='records')
+                    preview=self._convert_dict_to_json_serializable(preview)
+                    lib_result["preview"]=preview
+                    lib_result["shape"]=list(result.shape)
+                    lib_result["column_list"]=result.columns
+                    lib_result["types"]=[str(type(result[col][0]).__name__) if result[col] and len(result[col])>0 and result[col][0] is not None else 'None' for col in result.columns]
+
+                    if hasattr(result,"_attrs") and result._attrs:  
+                        lib_result["attributes"]=result._attrs
+
+                    self.add_output("lib_command", lib_result)
+
+                    self.add_output("table", {
+                        "name": alias or f"{cmd_name}_result",
+                        "source": source,
+                        "columns": result.columns,
+                        "types": lib_result["types"],
+                        "preview": preview,
+                        "shape": list(result.shape),
+                        "row_count": result.shape[0],
+                        "col_count": result.shape[1]
+                    })
+
+                else:
+                    lib_result["result"]=convert_to_json_serializable(result)
+                    self.add_output("lib_command", lib_result)  
+
+            except TypeError as e:
+                self.add_output("error",f"Mouvais argument pour la commande '{cmd_name}': {str(e)}",self.current_line)
+            except Exception as e:
+                self.add_output("error",{
+                    "message":str(e),
+                    "traceback":traceback.format_exc()
+                },self.current_line)
+
+
 
     # ========== COMMANDE LOAD ==========
 
