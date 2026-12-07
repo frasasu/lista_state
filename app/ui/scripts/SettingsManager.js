@@ -52,6 +52,24 @@ class SettingsManager {
             this.showNotification('Erreur lors de la sauvegarde', 'error');
         }
     }
+    async resetSettings() {
+        if (!confirm('Réinitialiser les paramètres ?')) return;
+
+        this.core.payload.settings = {...DEFAULT_SETTINGS };
+        this.loadSettingsToUI();
+        this.applySettings();
+
+        try {
+            const result = await this.core.save();
+            if (result && result.error) {
+                this.showNotification(`Erreur lors de la réinitialisation : ${result.error}`, 'error');
+            } else {
+                this.showNotification('Paramètres réinitialisés', 'info');
+            }
+        } catch (error) {
+            this.showNotification('Erreur lors de la réinitialisation', 'error');
+        }
+    }
 
 
 }
