@@ -6,7 +6,7 @@ from typing import Dict, Any, List, Optional, Union
 from .simple_dataframe import SimpleDataFrame, to_numeric, is_numeric, ensure_list_length
 from .stats_calculator import StatsCalculator
 from .vis import Visualizer
-
+from .lib_engine import get_engine, LibNotFoundError
 
 def convert_to_json_serializable(obj):
     """Convertit les types spéciaux en types Python standards pour JSON"""
@@ -43,7 +43,7 @@ class Evaluator:
         # Initialiser les nouveaux modules
         self.stats = StatsCalculator()
         self.viz = Visualizer()
-
+        self.lib_engine = get_engine()
         self._refresh_tables()
 
     def _convert_dict_to_json_serializable(self, d: Any) -> Any:
@@ -118,6 +118,9 @@ class Evaluator:
         """Point d'entrée principal : évalue un programme complet"""
         self.output_messages = []
 
+        # Réinitialiser les librairies entre 2 runs 
+        self.lib_engine.reset_session()
+
         try:
             if ast.get("type") != "dsl_program":
                 self.add_output("error", "AST invalide: type de programme manquant")
@@ -163,8 +166,39 @@ class Evaluator:
             self.evaluate_summary(command)
         elif cmd_type == "clean":
             self.evaluate_clean(command)
+        elif cmd_type =="use":
+            self.evaluate_use_command(command)
+        elif cmd_type=="lib_command":
+            self.evaluate_lib_command(command)
         else:
             self.add_output("error", f"Type de commande inconnu: {cmd_type}", self.current_line)
+
+    def evaluate_use(self,command:Dict[str,Any]):
+        """Evalue une commande USE"""
+
+        lib_name=command.get("lib_name")
+        self.add_output("info",f"activation de la librairie '{lib_name}'...",self.current_line)
+        
+        try:
+            manifest=self.lib_engine.activate(lib_name)
+            self.add_output("success", 
+                            f"✓ Librairie '{lib_name}' v{manifest.get('version', '?')} activée", 
+                            self.current_line)
+
+            loaded = self.lib_engine._loaded.get(lib_name, {})
+            functions = list(loaded.get('functions', {}).keys())
+            commands = list(loaded.get('commands', {}).keys())
+
+            if functions:
+                self.add_output("info", f"Fonctions disponibles: {', '.join(functions)}", self.current_line)
+            if commands:
+                self.add_output("info", f"Commandes disponibles: {', '.join(commands)}", self.current_line)
+                
+        except LibNotFoundError as e:
+            self.add_output("error", str(e), self.current_line)
+
+
+           
 
     # ========== COMMANDE LOAD ==========
 
