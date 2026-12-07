@@ -136,6 +136,62 @@ export const DataCore = {
             return [];
         }
     },
+    /**
+     * Synchronise les résultats entre le payload local et le backend
+     * @returns {Promise<boolean>}
+     */
+    async syncResults() {
+        try {
+            const analyses = await this.listAnalysesWithResults();
+            // Pour chaque analyse, récupérer les résultats
+            for (const analysisName of analyses) {
+                const results = await this.fetchStoredResults(analysisName);
+                if (results) {
+                    if (!this.payload.analysis_results) {
+                        this.payload.analysis_results = {};
+                    }
+                    this.payload.analysis_results[analysisName] = results;
+                }
+            }
+            return true;
+        } catch (error) {
+            console.error("Erreur lors de la synchronisation:", error);
+            return false;
+        }
+    },
+
+    /**
+     * Récupère les statistiques des résultats
+     * @returns {Object} - Statistiques des résultats stockés
+     */
+    getResultsStats() {
+        if (!this.payload.analysis_results) {
+            return {
+                total: 0,
+                analyses: 0,
+                types: {}
+            };
+        }
+
+        const stats = {
+            total: 0,
+            analyses: Object.keys(this.payload.analysis_results).length,
+            types: {}
+        };
+
+        for (const [name, results] of Object.entries(this.payload.analysis_results)) {
+            if (results && results.length > 0) {
+                stats.total += results.length;
+                // Compter les types de résultats
+                for (const result of results) {
+                    const type = result.type || 'unknown';
+                    stats.types[type] = (stats.types[type] || 0) + 1;
+                }
+            }
+        }
+
+        return stats;
+    },
 
 
 
