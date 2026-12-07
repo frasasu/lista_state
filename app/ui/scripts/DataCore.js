@@ -26,6 +26,16 @@ export const DataCore = {
     async save() {
         return await pywebview.api.save_as(this.payload);
     },
+    getSettings() {
+        return this.payload.settings;
+    },
+    updateSettings(newSettings) {
+        this.payload.settings = {
+            ...this.payload.settings,
+            ...newSettings
+        };
+        this.save();
+    },
 
 };
 //Export par defaut pour la comptabilite
