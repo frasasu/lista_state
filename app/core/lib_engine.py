@@ -220,3 +220,14 @@ class LibEngine:
                 if word in lib['commands'] or word in lib['functions']:
                     return lib_name
             return None
+    def get_function(self, name: str):
+            return self._active_functions.get(name)
+    
+    def get_command(self, name: str):
+        return self._active_commands.get(name)
+
+    def has_function(self, name: str) -> bool:
+        return name in self._active_functions
+
+    def has_command(self, name: str) -> bool:
+        return name in self._active_commands
