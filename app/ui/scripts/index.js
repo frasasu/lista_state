@@ -250,14 +250,24 @@ class DataTableManager {
         this.grid_table.appendChild(table);
     }
     displayListTable() {
-        this.list_table.innerHTML = '';
-        for (let name of Object.keys(this.core.payload.tables)) {
-            let list = document.createElement("div");
-            list.className = "list-table-item" + (name === this.currentNameTable ? " active" : "");
-            list.innerHTML = `<div ondblclick="dataManager.OpenModalTableUtils(this)" onclick="dataManager.playTable(this)">${name}</div>`;
-            this.list_table.appendChild(list);
+            this.list_table.innerHTML = '';
+            for (let name of Object.keys(this.core.payload.tables)) {
+                let list = document.createElement("div");
+                list.className = "list-table-item" + (name === this.currentNameTable ? " active" : "");
+                list.innerHTML = `<div ondblclick="dataManager.OpenModalTableUtils(this)" onclick="dataManager.playTable(this)">${name}</div>`;
+                this.list_table.appendChild(list);
+            }
         }
+        /** Met en surbrillance, dans la liste, l'élément correspondant à la table courante. */
+    highlightCurrentTable() {
+        if (!this.list_table) return;
+        this.list_table.querySelectorAll(".list-table-item").forEach(item => {
+            const nameEl = item.querySelector("div");
+            const name = nameEl ? nameEl.textContent : item.textContent;
+            item.classList.toggle("active", name === this.currentNameTable);
+        });
     }
+
 
 
 
