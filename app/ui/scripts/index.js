@@ -119,6 +119,24 @@ class DataTableManager {
             console.error("Erreur lors de la synchronisation des résultats:", error);
         });
     }
+    refreshUI() {
+        const firstTable = Object.keys(this.core.payload.tables)[0];
+        if (firstTable) {
+            this.displayTable(firstTable);
+            this.currentNameTable = firstTable;
+        }
+        this.displayListTable();
+
+        // Mettre à jour l'analyse manager
+        if (window.analysisManager) {
+            window.analysisManager.displayListAnalysis();
+            const firstAnalysis = Object.keys(this.core.payload.analysis)[0];
+            if (firstAnalysis) {
+                window.analysisManager.currentAnalysisName = firstAnalysis;
+                window.analysisManager.displayAnalysis(firstAnalysis);
+            }
+        }
+    }
 
 
 
