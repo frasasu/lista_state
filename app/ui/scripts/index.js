@@ -137,6 +137,33 @@ class DataTableManager {
             }
         }
     }
+    switchTab(id) {
+            document.querySelectorAll(".nav-item").forEach(nav => {
+                nav.classList.remove("active");
+            });
+            document.querySelectorAll(".tab").forEach(tab => {
+                tab.classList.remove("active");
+            });
+            const tabElement = document.getElementById(id);
+            if (tabElement) {
+                tabElement.classList.add("active");
+            }
+            // Ne pas utiliser event si non défini
+            const activeNav = document.querySelector(`.nav-item[onclick*="switchTab('${id}')"]`);
+            if (activeNav) {
+                activeNav.classList.add("active");
+            }
+        }
+        // Helper pour afficher les valeurs de manière appropriée
+    formatCellValue(value) {
+        if (value === null) {
+            return "⚪"; // Symbole pour valeur manquante
+        }
+        if (value === "") {
+            return "␣"; // Symbole pour chaîne vide (optionnel)
+        }
+        return String(value);
+    }
 
 
 
