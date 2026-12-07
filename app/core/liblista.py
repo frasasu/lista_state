@@ -766,3 +766,29 @@ def update_all_libraries() -> Dict[str, Any]:
             result["updated"].append(name)
     
     return result
+
+def get_registry_stats_formatted() -> Dict[str, Any]:
+    """Récupère les statistiques du registre formatées."""
+    result = {"success": True, "messages": [], "stats": {}}
+    
+    def add_msg(msg_type, content):
+        result["messages"].append({"type": msg_type, "content": content})
+        msg_collector.add(msg_type, content)
+    
+    try:
+        stats = get_registry_stats()
+        if "error" in stats:
+            add_msg('error', f"  Erreur: {stats['error']}")
+            result["success"] = False
+            return result
+        
+        result["stats"] = stats
+        add_msg('info', "  Statistiques du registre:")
+        add_msg('info', f"    📦 Total librairies: {stats.get('totalLibs', 0)}")
+        add_msg('info', f"    📋 Total versions: {stats.get('totalVersions', 0)}")
+        add_msg('info', f"    ⬇️ Total téléchargements: {stats.get('totalDownloads', 0)}")
+        add_msg('info', f"    👥 Total utilisateurs: {stats.get('totalUsers', 0)}")
+        
+    except Exception as e:
+        add_msg('error', f"  ✗ Erreur : {e}")
+        result["success"] = False
