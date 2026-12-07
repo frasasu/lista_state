@@ -267,6 +267,47 @@ class DataTableManager {
             item.classList.toggle("active", name === this.currentNameTable);
         });
     }
+    ChooseOptionCreateSession() {
+        const session_life = document.getElementById("session-life");
+        const new_session = document.getElementById("new_session");
+        const div_for_session = document.getElementById("div_for_new_session");
+
+        if (session_life.checked === true && new_session.checked === true) {
+            const rslt_create_session_alert = document.getElementById("rslt-create-session-option");
+            rslt_create_session_alert.style.display = "block";
+            rslt_create_session_alert.textContent = "Choose one among of those options plz!";
+            setTimeout(() => {
+                rslt_create_session_alert.style.display = "none";
+            }, 2000);
+        } else {
+            if (new_session.checked === true) {
+                div_for_session.innerHTML = `
+                    <div class="new-session">
+                        <div class="form">
+                            <div class="name-session">Name of new session</div>
+                            <input type="text" id="name-session">
+                            <div class="path-session" onclick="dataManager.ChoosePathNewSession()">Choose path your session</div>
+                        </div>
+                    </div>
+                `;
+            } else if (session_life.checked === true) {
+                div_for_session.innerHTML = `
+                    <div class="session-life">
+                        <div class="form">
+                            <div class="path-session" onclick="dataManager.ChoosePathSessionLife()">Choose that session</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const rslt_create_session_alert = document.getElementById("rslt-create-session-option");
+                rslt_create_session_alert.style.display = "block";
+                rslt_create_session_alert.textContent = "Choose one among of those options plz!";
+                setTimeout(() => {
+                    rslt_create_session_alert.style.display = "none";
+                }, 2000);
+            }
+        }
+    }
 
 
 
