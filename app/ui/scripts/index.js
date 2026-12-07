@@ -174,6 +174,81 @@ class DataTableManager {
         }
         return textContent; // Valeur normale
     }
+    displayTable(name) {
+        const tableData = this.core.payload.tables[name];
+        const columns = Object.keys(tableData);
+        const length_columns = columns.length;
+
+        if (length_columns === 0) return;
+
+        const first_column = columns[0];
+        const length_rows = tableData[first_column].length;
+        const rows = [];
+
+        for (let i = 0; i < length_rows; i++) {
+            let row = [];
+            for (let values of Object.values(tableData)) {
+                row.push(values[i]);
+            }
+            rows.push(row);
+        }
+
+        this.grid_table.innerHTML = '';
+        let table = document.createElement("table");
+
+        // Création de l'en-tête avec la colonne de numérotation
+        let trh = document.createElement("tr");
+
+        // Cellule d'en-tête pour la numérotation
+        let thNumber = document.createElement("th");
+        thNumber.className = "row-number-header";
+        thNumber.textContent = "#";
+        trh.appendChild(thNumber);
+
+        // En-têtes des colonnes
+        for (let i = 0; i < length_columns; i++) {
+            let head = document.createElement("th");
+            head.textContent = columns[i];
+            trh.appendChild(head);
+        }
+        table.appendChild(trh);
+
+        // Création des lignes avec numérotation
+        for (let r = 0; r < length_rows; r++) {
+            let row = document.createElement("tr");
+            row.className = "cell";
+
+            // Cellule de numérotation
+            let tdNumber = document.createElement("td");
+            tdNumber.className = "row-number";
+            tdNumber.textContent = r + 1;
+            tdNumber.contentEditable = false; // La numérotation n'est pas éditable
+            row.appendChild(tdNumber);
+
+            // Cellules de données
+            for (let c = 0; c < length_columns; c++) {
+                let cell = document.createElement("td");
+                const value = rows[r][c];
+
+                // Formatage spécial pour null et chaîne vide
+                cell.textContent = this.formatCellValue(value);
+
+                // Styling optionnel pour distinguer
+                if (value === null) {
+                    cell.style.color = "#999";
+                    cell.style.fontStyle = "italic";
+                } else if (value === "") {
+                    cell.style.color = "#ccc";
+                }
+
+                cell.contentEditable = true;
+                row.appendChild(cell);
+            }
+            table.appendChild(row);
+        }
+
+        this.grid_table.appendChild(table);
+    }
 
 
 
