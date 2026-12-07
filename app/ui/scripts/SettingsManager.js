@@ -34,4 +34,24 @@ class SettingsManager {
             editorFontSize: Number.isFinite(fontSize) ? fontSize : DEFAULT_SETTINGS.editorFontSize
         };
     }
+
+    async saveSettings() {
+        this.saveSettingsFromUI();
+        this.applySettings();
+
+        try {
+            const result = await this.core.save();
+            if (result && result.error) {
+                // Le backend a renvoyé une erreur (ex: aucune session ouverte) :
+                // on ne doit pas afficher un faux message de succès.
+                this.showNotification(`Erreur lors de la sauvegarde : ${result.error}`, 'error');
+            } else {
+                this.showNotification('Paramètres sauvegardés', 'success');
+            }
+        } catch (error) {
+            this.showNotification('Erreur lors de la sauvegarde', 'error');
+        }
+    }
+
+
 }
