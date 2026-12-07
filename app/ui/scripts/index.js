@@ -2,8 +2,8 @@ import { DataCore } from "./DataCore.js";
 import settingsManager from './SettingsManager.js';
 
 // Constante pour marquer les valeurs manquantes
-const MISSING_VALUE = null; // null = valeur manquante
-const EMPTY_STRING = ""; // "" = chaîne vide intentionnelle
+const MISSING_VALUE = null; // Utiliser null pour les valeurs manquantes
+const EMPTY_STRING = ""; // Chaîne vide intentionnelle
 
 class DataTableManager {
     constructor() {
@@ -13,38 +13,7 @@ class DataTableManager {
         this.list_table = document.querySelector(".data-table .list-table");
     }
 
-    // ============================================================
-    // FALLBACKS — garantit que DataCore a les méthodes de résultats
-    // (analysis.js les ajoute aussi, mais index.js peut être chargé en premier)
-    // ============================================================
-    _ensureResultsApi() {
-        if (!this.core.results) this.core.results = {};
-
-        if (typeof this.core.syncResults !== 'function') {
-            this.core.syncResults = async() => {};
-        }
-        if (typeof this.core.getResults !== 'function') {
-            this.core.getResults = (name) => (this.core.results && this.core.results[name]) || null;
-        }
-        if (typeof this.core.storeResults !== 'function') {
-            this.core.storeResults = (name, results) => {
-                if (!this.core.results) this.core.results = {};
-                this.core.results[name] = results;
-            };
-        }
-        if (typeof this.core.deleteResults !== 'function') {
-            this.core.deleteResults = (name) => {
-                if (this.core.results) delete this.core.results[name];
-            };
-        }
-        if (typeof this.core.getAnalysesWithResults !== 'function') {
-            this.core.getAnalysesWithResults = () => Object.keys(this.core.results || {});
-        }
-    }
-
     async init() {
-        this._ensureResultsApi();
-
         window.addEventListener("pywebviewready", async() => {
             const initial = await pywebview.api.initial_data();
 
@@ -63,7 +32,7 @@ class DataTableManager {
                     tile.innerHTML = `<div>Session - ${this.core.sessionName}</div>`;
                 });
 
-                // Attendre que tout soit chargé avant d'afficher l'onglet Result
+                // [CORRECTION] Attendre que tout soit chargé avant d'afficher l'onglet Result
                 setTimeout(() => {
                     this.showResultTabAfterLoad();
                 }, 500);
@@ -72,44 +41,67 @@ class DataTableManager {
     }
 
     showResultTabAfterLoad() {
+        // Vérifier si analysisManager existe
         if (!window.analysisManager) {
             console.warn("analysisManager non disponible");
             return;
         }
 
+        // Synchroniser les résultats depuis le backend
         this.core.syncResults().then(() => {
+            // Vérifier si des résultats existent
             const analysesWithResults = this.core.getAnalysesWithResults();
             const hasResults = analysesWithResults.length > 0;
 
             if (hasResults) {
+                // Afficher l'onglet Result
                 const resultTab = document.getElementById('resultTab');
                 if (resultTab) {
                     resultTab.style.display = 'block';
 
+                    // Activer l'onglet Result
                     const navItems = document.querySelectorAll('.nav-item');
-                    navItems.forEach(item => item.classList.remove('active'));
+                    navItems.forEach(item => {
+                        item.classList.remove('active');
+                    });
                     resultTab.classList.add('active');
 
-                    document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+                    // Cacher les autres onglets
+                    document.querySelectorAll('.tab').forEach(tab => {
+                        tab.classList.remove('active');
+                    });
                     const resultTabContent = document.getElementById('result');
-                    if (resultTabContent) resultTabContent.classList.add('active');
+                    if (resultTabContent) {
+                        resultTabContent.classList.add('active');
+                    }
                 }
 
+                // Afficher les résultats de la première analyse
                 const firstAnalysis = analysesWithResults[0];
 
+                // Mettre à jour le sélecteur
                 if (window.analysisManager.resultSelect) {
+                    // Remplir le sélecteur avec toutes les analyses
                     window.analysisManager.populateResultSelect();
+
+                    // Sélectionner la première analyse avec des résultats
                     window.analysisManager.resultSelect.value = firstAnalysis;
+
+                    // Forcer l'événement change
                     const event = new Event('change', { bubbles: true });
                     window.analysisManager.resultSelect.dispatchEvent(event);
                 }
 
+                // Afficher les résultats
                 window.analysisManager.showStoredResults(firstAnalysis);
 
                 console.log(`📊 ${analysesWithResults.length} analyse(s) avec résultats affichées`);
+
             } else {
+                // Si pas de résultats, afficher l'onglet Analysis par défaut
                 this.switchTab('session');
 
+                // Afficher un message dans l'onglet Result
                 const resultContent = document.getElementById('resultContent');
                 if (resultContent) {
                     resultContent.innerHTML = `
@@ -121,6 +113,7 @@ class DataTableManager {
                     `;
                 }
 
+                // Vider le sélecteur
                 if (window.analysisManager.resultSelect) {
                     window.analysisManager.resultSelect.innerHTML = '<option value="">-- Sélectionner une analyse --</option>';
                 }
@@ -137,8 +130,8 @@ class DataTableManager {
             this.currentNameTable = firstTable;
         }
         this.displayListTable();
-        this.highlightCurrentTable();
 
+        // Mettre à jour l'analyse manager
         if (window.analysisManager) {
             window.analysisManager.displayListAnalysis();
             const firstAnalysis = Object.keys(this.core.payload.analysis)[0];
@@ -150,26 +143,43 @@ class DataTableManager {
     }
 
     switchTab(id) {
-        document.querySelectorAll(".nav-item").forEach(nav => nav.classList.remove("active"));
-        document.querySelectorAll(".tab").forEach(tab => tab.classList.remove("active"));
-
+        document.querySelectorAll(".nav-item").forEach(nav => {
+            nav.classList.remove("active");
+        });
+        document.querySelectorAll(".tab").forEach(tab => {
+            tab.classList.remove("active");
+        });
         const tabElement = document.getElementById(id);
-        if (tabElement) tabElement.classList.add("active");
-
+        if (tabElement) {
+            tabElement.classList.add("active");
+        }
+        // Ne pas utiliser event si non défini
         const activeNav = document.querySelector(`.nav-item[onclick*="switchTab('${id}')"]`);
-        if (activeNav) activeNav.classList.add("active");
+        if (activeNav) {
+            activeNav.classList.add("active");
+        }
     }
 
+    // Helper pour afficher les valeurs de manière appropriée
     formatCellValue(value) {
-        if (value === null) return "⚪";
-        if (value === "") return "␣";
+        if (value === null) {
+            return "⚪"; // Symbole pour valeur manquante
+        }
+        if (value === "") {
+            return "␣"; // Symbole pour chaîne vide (optionnel)
+        }
         return String(value);
     }
 
+    // Helper pour parser les valeurs depuis l'affichage
     parseCellValue(textContent) {
-        if (textContent === "⚪") return null;
-        if (textContent === "␣") return null;
-        return textContent;
+        if (textContent === "⚪") {
+            return null; // Valeur manquante
+        }
+        if (textContent === "␣") {
+            return null; // Valeur manquante
+        }
+        return textContent; // Valeur normale
     }
 
     displayTable(name) {
@@ -185,20 +195,25 @@ class DataTableManager {
 
         for (let i = 0; i < length_rows; i++) {
             let row = [];
-            for (let values of Object.values(tableData)) row.push(values[i]);
+            for (let values of Object.values(tableData)) {
+                row.push(values[i]);
+            }
             rows.push(row);
         }
 
         this.grid_table.innerHTML = '';
         let table = document.createElement("table");
 
-        // En-tête avec numérotation
+        // Création de l'en-tête avec la colonne de numérotation
         let trh = document.createElement("tr");
+
+        // Cellule d'en-tête pour la numérotation
         let thNumber = document.createElement("th");
         thNumber.className = "row-number-header";
         thNumber.textContent = "#";
         trh.appendChild(thNumber);
 
+        // En-têtes des colonnes
         for (let i = 0; i < length_columns; i++) {
             let head = document.createElement("th");
             head.textContent = columns[i];
@@ -206,22 +221,27 @@ class DataTableManager {
         }
         table.appendChild(trh);
 
-        // Lignes avec numérotation
+        // Création des lignes avec numérotation
         for (let r = 0; r < length_rows; r++) {
             let row = document.createElement("tr");
             row.className = "cell";
 
+            // Cellule de numérotation
             let tdNumber = document.createElement("td");
             tdNumber.className = "row-number";
             tdNumber.textContent = r + 1;
-            tdNumber.contentEditable = false;
+            tdNumber.contentEditable = false; // La numérotation n'est pas éditable
             row.appendChild(tdNumber);
 
+            // Cellules de données
             for (let c = 0; c < length_columns; c++) {
                 let cell = document.createElement("td");
                 const value = rows[r][c];
+
+                // Formatage spécial pour null et chaîne vide
                 cell.textContent = this.formatCellValue(value);
 
+                // Styling optionnel pour distinguer
                 if (value === null) {
                     cell.style.color = "#999";
                     cell.style.fontStyle = "italic";
@@ -248,6 +268,7 @@ class DataTableManager {
         }
     }
 
+    /** Met en surbrillance, dans la liste, l'élément correspondant à la table courante. */
     highlightCurrentTable() {
         if (!this.list_table) return;
         this.list_table.querySelectorAll(".list-table-item").forEach(item => {
@@ -263,10 +284,12 @@ class DataTableManager {
         const div_for_session = document.getElementById("div_for_new_session");
 
         if (session_life.checked === true && new_session.checked === true) {
-            const rslt = document.getElementById("rslt-create-session-option");
-            rslt.style.display = "block";
-            rslt.textContent = "Choose one among of those options plz!";
-            setTimeout(() => { rslt.style.display = "none"; }, 2000);
+            const rslt_create_session_alert = document.getElementById("rslt-create-session-option");
+            rslt_create_session_alert.style.display = "block";
+            rslt_create_session_alert.textContent = "Choose one among of those options plz!";
+            setTimeout(() => {
+                rslt_create_session_alert.style.display = "none";
+            }, 2000);
         } else {
             if (new_session.checked === true) {
                 div_for_session.innerHTML = `
@@ -287,10 +310,12 @@ class DataTableManager {
                     </div>
                 `;
             } else {
-                const rslt = document.getElementById("rslt-create-session-option");
-                rslt.style.display = "block";
-                rslt.textContent = "Choose one among of those options plz!";
-                setTimeout(() => { rslt.style.display = "none"; }, 2000);
+                const rslt_create_session_alert = document.getElementById("rslt-create-session-option");
+                rslt_create_session_alert.style.display = "block";
+                rslt_create_session_alert.textContent = "Choose one among of those options plz!";
+                setTimeout(() => {
+                    rslt_create_session_alert.style.display = "none";
+                }, 2000);
             }
         }
     }
@@ -304,9 +329,19 @@ class DataTableManager {
 
         try {
             const result = await pywebview.api.ChoosePathNewSession(nameInput.value);
-            if (result && result.error) { alert(`Erreur: ${result.error}`); return; }
-            if (result && result.cancelled) { return; }
-            if (result && result.success) { await this.handleNewSession(result.name, result.data); }
+
+            if (result && result.error) {
+                alert(`Erreur: ${result.error}`);
+                return;
+            }
+            if (result && result.cancelled) {
+                return;
+            }
+
+            if (result && result.success) {
+                await this.handleNewSession(result.name, result.data);
+            }
+
         } catch (error) {
             console.error("Erreur:", error);
             alert("Une erreur est survenue lors de la création de la session");
@@ -328,7 +363,6 @@ class DataTableManager {
             this.displayTable(first_table);
         }
         this.displayListTable();
-        this.highlightCurrentTable();
 
         if (window.analysisManager) {
             window.analysisManager.displayListAnalysis();
@@ -343,6 +377,7 @@ class DataTableManager {
         }
 
         await this.core.save();
+
         alert(`Session "${name}" créée avec succès !`);
     }
 
@@ -374,7 +409,6 @@ class DataTableManager {
                     this.grid_table.innerHTML = '<div class="empty-state">Aucune table dans cette session</div>';
                 }
                 this.displayListTable();
-                this.highlightCurrentTable();
 
                 if (window.analysisManager) {
                     window.analysisManager.displayListAnalysis();
@@ -387,6 +421,7 @@ class DataTableManager {
                         window.analysisManager.updateLineNumbers();
                     }
 
+                    // Synchroniser et afficher les résultats
                     await this.core.syncResults();
                     this.showResultTabAfterLoad();
                 }
@@ -424,8 +459,8 @@ class DataTableManager {
         const table = document.getElementById("grid-table-columns-variables");
         table.innerHTML = "";
 
-        const columns = Object.keys(this.core.payload.tables[this.currentNameTable]);
-        const nbColumns = columns.length;
+        const columns = Object.keys(this.core.payload.tables[this.currentNameTable])
+        const nbColumns = columns.length
 
         for (let i = 0; i < nbColumns + 1; i++) {
             const div_var = document.createElement("div");
@@ -454,6 +489,7 @@ class DataTableManager {
 
         document.querySelector(".modal_add_row").style.display = "flex";
         const div_editable = document.querySelector(".modal_add_row .modal-content .div_editable");
+
         div_editable.innerHTML = "";
 
         const columns = Object.keys(this.core.payload.tables[this.currentNameTable]);
@@ -469,26 +505,33 @@ class DataTableManager {
             header.textContent = columns[i];
             div_editable.appendChild(header);
         }
+
         for (let i = 0; i < nbColumns; i++) {
             const cell = document.createElement("div");
             cell.className = "add_row value";
             cell.contentEditable = "true";
-            cell.textContent = "";
+            cell.textContent = ""; // Vide par défaut = chaîne vide intentionnelle
             div_editable.appendChild(cell);
         }
     }
 
     setupEventListeners() {
-        // --- Add row ---
         document.getElementById("submit_add_row").addEventListener("click", async(e) => {
             e.stopPropagation();
+
             if (!this.currentNameTable || !this.core.payload.tables[this.currentNameTable]) {
                 alert("Aucune table sélectionnée !");
                 return;
             }
+
             const tableData = this.core.payload.tables[this.currentNameTable];
-            const headers = document.querySelectorAll(".modal_add_row .modal-content .div_editable .add_row.header");
-            const valuesDiv = document.querySelectorAll(".modal_add_row .modal-content .div_editable .add_row.value");
+
+            const headers = document.querySelectorAll(
+                ".modal_add_row .modal-content .div_editable .add_row.header"
+            );
+            const valuesDiv = document.querySelectorAll(
+                ".modal_add_row .modal-content .div_editable .add_row.value"
+            );
 
             const columns_for_added = Array.from(headers).map(h => h.textContent.trim());
             const datas_added_for_row = Array.from(valuesDiv).map(v => v.textContent.trim());
@@ -498,34 +541,47 @@ class DataTableManager {
                 return;
             }
 
+            // Permettre les cellules vides (qui seront des chaînes vides intentionnelles)
+            // Note: on ne force plus à remplir toutes les cellules
+
             const newRowData = {};
+
             for (let i = 0; i < columns_for_added.length; i++) {
+                // Si l'utilisateur a laissé vide, c'est une chaîne vide intentionnelle
                 newRowData[columns_for_added[i]] = datas_added_for_row[i] === "" ? EMPTY_STRING : datas_added_for_row[i];
             }
 
             const columns = Object.keys(tableData);
+
             for (let column of columns) {
                 if (!Array.isArray(tableData[column])) {
                     console.error(`Erreur: ${column} n'est pas un tableau`);
                     continue;
                 }
+                // Si la colonne n'est pas dans newRowData, c'est une valeur manquante (null)
                 const valueToAdd = newRowData[column] !== undefined ? newRowData[column] : MISSING_VALUE;
                 tableData[column].push(valueToAdd);
             }
 
             const rowCounts = columns.map(col => tableData[col].length);
             const allSameLength = rowCounts.every(count => count === rowCounts[0]);
+
             if (!allSameLength) {
                 const targetLength = Math.max(...rowCounts);
                 for (let column of columns) {
-                    while (tableData[column].length < targetLength) tableData[column].push(MISSING_VALUE);
+                    while (tableData[column].length < targetLength) {
+                        tableData[column].push(MISSING_VALUE); // Valeur manquante pour les trous
+                    }
                 }
             }
 
             this.displayTable(this.currentNameTable);
             await this.core.save();
+
             document.getElementById("modal_add_row").style.display = "none";
-            const valueCells = document.querySelectorAll(".modal_add_row .modal-content .div_editable .add_row.value");
+
+            const div_editable = document.querySelector(".modal_add_row .modal-content .div_editable");
+            const valueCells = div_editable.querySelectorAll(".add_row.value");
             valueCells.forEach(cell => cell.textContent = "");
         });
 
@@ -534,13 +590,13 @@ class DataTableManager {
             document.getElementById("modal_add_row").style.display = "none";
         });
 
-        // --- Add column ---
         document.querySelector("#modal_add_column .add_column_new").addEventListener("click", async(e) => {
             e.stopPropagation();
+
             const input = document.getElementById("name_column_new");
             const new_column_added = input.value.trim();
 
-            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable]);
+            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable])
             const currentTable = this.core.payload.tables[this.currentNameTable];
 
             if (new_column_added && this.currentNameTable !== "") {
@@ -548,7 +604,9 @@ class DataTableManager {
                     alert("Cette colonne existe déjà !");
                     return;
                 }
+
                 const rowCount = Columns.length > 0 ? currentTable[Columns[0]].length : 0;
+                // Nouvelle colonne initialisée avec des valeurs manquantes (null)
                 currentTable[new_column_added] = Array(rowCount).fill(MISSING_VALUE);
 
                 this.displayTable(this.currentNameTable);
@@ -559,19 +617,22 @@ class DataTableManager {
             }
         });
 
-        // --- Delete column ---
         document.querySelector("#modal_delete_column .delete_column").addEventListener("click", async(e) => {
             e.stopPropagation();
+
             const input = document.getElementById("name_column_delete");
             const new_column_delete = input.value.trim();
-            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable]);
+
+            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable])
 
             if (new_column_delete && this.currentNameTable !== NaN) {
                 if (!Columns.includes(new_column_delete)) {
                     alert("Cette colonne n'existe pas !");
                     return;
                 }
+
                 delete this.core.payload.tables[this.currentNameTable][new_column_delete];
+
                 this.displayTable(this.currentNameTable);
                 await this.core.save();
                 input.value = "";
@@ -580,13 +641,12 @@ class DataTableManager {
             }
         });
 
-        // --- Modals fermeture ---
-        document.querySelector(".modal-add-table .modal-content .footer .cancel").addEventListener("click", (e) => {
+        document.querySelector(".modal-add-table .modal-content .footer .cancel").addEventListener("click", function(e) {
             e.preventDefault();
             document.getElementById("modal-add-table").style.display = "none";
         });
 
-        document.querySelector(".modal-delete-table .modal-content .cancel").addEventListener("click", () => {
+        document.querySelector(".modal-delete-table .modal-content .cancel").addEventListener("click", function() {
             document.getElementById("modal-delete-table").style.display = "none";
         });
 
@@ -618,7 +678,6 @@ class DataTableManager {
             document.getElementById("modal_table_utils").style.display = "none";
         });
 
-        // --- ESC ferme modal-delete-table ---
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
                 const deleteModal = document.getElementById("modal-delete-table");
@@ -629,7 +688,6 @@ class DataTableManager {
             }
         });
 
-        // --- Ctrl+T sauvegarde table courante ---
         document.addEventListener("keydown", (e) => {
             if (e.ctrlKey && (e.key === 't' || e.key === 'T')) {
                 e.preventDefault();
@@ -637,11 +695,10 @@ class DataTableManager {
             }
         });
 
-        // --- Ctrl+S sauvegarde session ---
         document.addEventListener("keydown", async(e) => {
             if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
                 e.preventDefault();
-                await this.core.save();
+                await pywebview.api.save_as(this.datas)
             }
         });
     }
@@ -661,6 +718,8 @@ class DataTableManager {
         }
 
         const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
         const divValues = document.querySelectorAll("#grid-table-columns-variables [contenteditable='true']");
         const columnsNames = Array.from(divValues)
             .map(div => div.textContent.trim())
@@ -670,9 +729,14 @@ class DataTableManager {
             alert("Aucun nom de colonne valide !");
             return;
         }
-        for (let name of columnsNames) changedDatas[name] = [];
 
+        for (let name of columnsNames) {
+            changedDatas[name] = [];
+        }
+
+        // Récupérer les cellules éditables du tableau principal (en ignorant la colonne de numérotation)
         const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
+
         const nbColumns = columnsNames.length;
 
         if (editableCells.length % nbColumns !== 0) {
@@ -682,18 +746,24 @@ class DataTableManager {
         }
 
         const nbRows = editableCells.length / nbColumns;
+
         for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
             for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
                 const cellIndex = rowIndex * nbColumns + colIndex;
                 const cellText = editableCells[cellIndex] ? .textContent;
-                changedDatas[columnsNames[colIndex]].push(this.parseCellValue(cellText));
+
+                // Utiliser parseCellValue pour interpréter l'affichage
+                const cellValue = this.parseCellValue(cellText);
+                changedDatas[columnsNames[colIndex]].push(cellValue);
             }
         }
 
         this.core.payload.tables[this.currentNameTable] = changedDatas;
         this.displayTable(this.currentNameTable);
-        this.core.save();
+
+        pywebview.api.save_as(this.datas);
         document.getElementById("modal_table_utils").style.display = "none";
+        console.log("Changements sauvegardés avec succès !", changedDatas);
     }
 
     async SaveCurrentTable() {
@@ -703,18 +773,25 @@ class DataTableManager {
         }
 
         const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
         const divValues = document.querySelectorAll(".data-table .grid-table table th");
         const columnsNames = Array.from(divValues)
             .map(div => div.textContent.trim())
-            .filter(name => name && name !== "#");
+            .filter(name => name && name !== "#"); // Ignorer la colonne de numérotation
 
         if (columnsNames.length === 0) {
             alert("Aucun nom de colonne valide !");
             return;
         }
-        for (let name of columnsNames) changedDatas[name] = [];
 
+        for (let name of columnsNames) {
+            changedDatas[name] = [];
+        }
+
+        // Récupérer les cellules éditables (les cellules de données, pas la numérotation)
         const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
+
         const nbColumns = columnsNames.length;
 
         if (editableCells.length % nbColumns !== 0) {
@@ -724,11 +801,15 @@ class DataTableManager {
         }
 
         const nbRows = editableCells.length / nbColumns;
+
         for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
             for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
                 const cellIndex = rowIndex * nbColumns + colIndex;
                 const cellText = editableCells[cellIndex] ? .textContent;
-                changedDatas[columnsNames[colIndex]].push(this.parseCellValue(cellText));
+
+                // Utiliser parseCellValue pour interpréter l'affichage
+                const cellValue = this.parseCellValue(cellText);
+                changedDatas[columnsNames[colIndex]].push(cellValue);
             }
         }
 
@@ -737,14 +818,18 @@ class DataTableManager {
     }
 
     switchTabOption(id) {
-        document.querySelectorAll(".table_added").forEach(tab => tab.classList.remove("active"));
-        document.querySelectorAll(".table_option").forEach(tab => tab.classList.remove("active"));
-
-        const tabEl = document.getElementById(id);
-        if (tabEl) tabEl.classList.add("active");
-
+        document.querySelectorAll(".table_added").forEach(tab => {
+            tab.classList.remove("active");
+        });
+        document.querySelectorAll(".table_option").forEach(tab => {
+            tab.classList.remove("active");
+        });
+        document.getElementById(id).classList.add("active");
+        // Ne pas utiliser event si non défini
         const activeTab = document.querySelector(`.table_added[onclick*="switchTabOption('${id}')"]`);
-        if (activeTab) activeTab.classList.add("active");
+        if (activeTab) {
+            activeTab.classList.add("active");
+        }
     }
 
     openModalAddTable() {
@@ -772,11 +857,25 @@ class DataTableManager {
         const tableName = nameInput.value.trim();
         const columnsInputValue = columnsInput.value.trim();
 
-        if (!tableName) { alert("Veuillez entrer un nom de table !"); return; }
-        if (!columnsInputValue) { alert("Veuillez entrer des noms de colonnes (séparés par des virgules) !"); return; }
+        if (!tableName) {
+            alert("Veuillez entrer un nom de table !");
+            return;
+        }
 
-        const names_columns = columnsInputValue.split(",").map(c => c.trim()).filter(c => c.length > 0);
-        if (names_columns.length === 0) { alert("Aucune colonne valide trouvée !"); return; }
+        if (!columnsInputValue) {
+            alert("Veuillez entrer des noms de colonnes (séparés par des virgules) !");
+            return;
+        }
+
+        const names_columns = columnsInputValue
+            .split(",")
+            .map(col => col.trim())
+            .filter(col => col.length > 0);
+
+        if (names_columns.length === 0) {
+            alert("Aucune colonne valide trouvée !");
+            return;
+        }
 
         if (this.core.payload.tables[tableName]) {
             alert(`La table "${tableName}" existe déjà !`);
@@ -786,19 +885,21 @@ class DataTableManager {
         const tableDatas = {};
         const initialRows = 3;
         for (let name_column of names_columns) {
+            // Initialiser avec des valeurs manquantes (null) plutôt que chaînes vides
             tableDatas[name_column] = Array(initialRows).fill(MISSING_VALUE);
         }
 
         this.core.payload.tables[tableName] = tableDatas;
+
         await this.core.save();
 
         this.currentNameTable = tableName;
         this.displayTable(tableName);
         this.displayListTable();
-        this.highlightCurrentTable();
 
         nameInput.value = "";
         columnsInput.value = "";
+
         document.getElementById("modal-add-table").style.display = "none";
     }
 
@@ -811,13 +912,21 @@ class DataTableManager {
         const tableNameInput = document.getElementById("name_table_to_delete");
         const tableName = tableNameInput ? .value.trim();
 
-        if (!tableName) { alert("Veuillez entrer un nom de table !"); return; }
+        if (!tableName) {
+            alert("Veuillez entrer un nom de table !");
+            return;
+        }
+
         if (!this.core.payload.tables || !this.core.payload.tables[tableName]) {
             alert(`La table "${tableName}" n'existe pas !`);
             return;
         }
 
-        if (!confirm(`Êtes-vous sûr de vouloir supprimer la table "${tableName}" ?\nCette action est irréversible !`)) return;
+        const confirmDelete = confirm(`Êtes-vous sûr de vouloir supprimer la table "${tableName}" ?\nCette action est irréversible !`);
+
+        if (!confirmDelete) {
+            return;
+        }
 
         try {
             delete this.core.payload.tables[tableName];
@@ -839,9 +948,12 @@ class DataTableManager {
             document.getElementById("modal-delete-table").style.display = "none";
 
             const modalUtils = document.getElementById("modal_table_utils");
-            if (modalUtils && modalUtils.style.display === "flex") modalUtils.style.display = "none";
+            if (modalUtils && modalUtils.style.display === "flex") {
+                modalUtils.style.display = "none";
+            }
 
             alert(`Table "${tableName}" supprimée avec succès !`);
+
         } catch (error) {
             alert("Une erreur est survenue lors de la suppression de la table.");
         }
@@ -852,13 +964,12 @@ class DataTableManager {
 
         if (imports_table && imports_table.length === 2) {
             this.core.payload.tables[imports_table[0]] = imports_table[1];
-            await this.core.save();
 
+            await this.core.save();
             const name_table = imports_table[0];
             this.currentNameTable = name_table;
             this.displayTable(name_table);
             this.displayListTable();
-            this.highlightCurrentTable();
 
             if (window.analysisManager) {
                 window.analysisManager.displayListAnalysis();
@@ -872,10 +983,3 @@ class DataTableManager {
         }
     }
 }
-
-const dataManager = new DataTableManager();
-dataManager.init();
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
