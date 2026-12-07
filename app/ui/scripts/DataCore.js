@@ -192,9 +192,48 @@ export const DataCore = {
 
         return stats;
     },
+    /**
+     * Exporte les résultats au format JSON
+     * @returns {string} - JSON stringifié des résultats
+     */
+    exportResultsToJSON() {
+        return JSON.stringify(this.payload.analysis_results || {}, null, 2);
+    },
 
+    /**
+     * Importe des résultats depuis un JSON
+     * @param {string} jsonData - Données JSON des résultats
+     * @returns {boolean} - True si import réussi
+     */
+    importResultsFromJSON(jsonData) {
+        try {
+            const data = JSON.parse(jsonData);
+            if (typeof data === 'object') {
+                this.payload.analysis_results = data;
+                this.save();
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.error("Erreur lors de l'import des résultats:", error);
+            return false;
+        }
+    },
 
-
+    /**
+     * Nettoie les résultats vides ou invalides
+     */
+    cleanResults() {
+        if (!this.payload.analysis_results) {
+            return;
+        }
+        for (const [name, results] of Object.entries(this.payload.analysis_results)) {
+            if (!results || results.length === 0) {
+                delete this.payload.analysis_results[name];
+            }
+        }
+        this.save();
+    }
 };
 //Export par defaut pour la comptabilite
 export default DataCore;
