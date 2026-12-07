@@ -249,6 +249,15 @@ class DataTableManager {
 
         this.grid_table.appendChild(table);
     }
+    displayListTable() {
+        this.list_table.innerHTML = '';
+        for (let name of Object.keys(this.core.payload.tables)) {
+            let list = document.createElement("div");
+            list.className = "list-table-item" + (name === this.currentNameTable ? " active" : "");
+            list.innerHTML = `<div ondblclick="dataManager.OpenModalTableUtils(this)" onclick="dataManager.playTable(this)">${name}</div>`;
+            this.list_table.appendChild(list);
+        }
+    }
 
 
 
