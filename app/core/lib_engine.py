@@ -231,3 +231,52 @@ class LibEngine:
 
     def has_command(self, name: str) -> bool:
         return name in self._active_commands
+
+    def list_available(self) -> list[dict]:
+            result = []
+            for name, lib in self._loaded.items():
+                m = lib['manifest']
+                result.append({
+                    'name': name,
+                    'version': m.get('version', '?'),
+                    'description': m.get('description', ''),
+                    'functions': list(lib['functions'].keys()),
+                    'commands': list(lib['commands'].keys()),
+                    'active': name in self._active_libs,
+                })
+            return result
+
+    def get_errors(self) -> dict:
+        return dict(self._load_errors)
+
+    def reload(self, name: str = None):
+        """Recharge une lib (après mise à jour). Si name=None, recharge tout."""
+        if name:
+            path = os.path.join(LIBS_DIR, name)
+            if os.path.isdir(path):
+                self._load_lib(name, path)
+        else:
+            self._loaded.clear()
+            self._scan()
+
+    def get_all_keywords(self) -> dict:
+        """
+        Retourne tous les mots-clés des librairies (commandes et fonctions)
+        pour une utilisation dans le lexer.
+        """
+        keywords = {
+            'commands': [],
+            'functions': []
+        }
+        for lib in self._loaded.values():
+            keywords['commands'].extend(lib['commands'].keys())
+            keywords['functions'].extend(lib['functions'].keys())
+        return keywords
+
+    def get_lib_path(self, name: str) -> Optional[str]:
+        """
+        Retourne le chemin absolu d'une librairie installée.
+        """
+        if name in self._loaded:
+            return self._loaded[name]['path']
+        return None
