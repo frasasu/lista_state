@@ -84,3 +84,82 @@ def _find_libs_dir():
             default = os.path.join(os.getcwd(), 'libs')
             os.makedirs(default, exist_ok=True)
             return default
+
+LIBS_DIR = _find_libs_dir()
+
+class LibEngine:
+    _instance = None
+
+    @classmethod
+    def instance(cls):
+        if cls._instance is None:
+            cls._instance = cls()
+            cls._instance._scan()
+        return cls._instance
+
+    def __init__(self):
+        self._loaded: dict[str, dict] = {}
+        self._active_functions: dict[str, callable] = {}
+        self._active_commands: dict[str, callable] = {}
+        self._active_libs: set[str] = set()
+        self._load_errors: dict[str, str] = {}
+
+    def _scan(self):
+        global LIBS_DIR
+        
+        if not os.path.isdir(LIBS_DIR):
+            try:
+                os.makedirs(LIBS_DIR, exist_ok=True)
+            except PermissionError:
+                fallback = os.path.join(os.getcwd(), 'libs')
+                os.makedirs(fallback, exist_ok=True)
+                LIBS_DIR = fallback
+            return
+        
+        for entry in os.listdir(LIBS_DIR):
+            lib_path = os.path.join(LIBS_DIR, entry)
+            if os.path.isdir(lib_path) and os.path.isfile(os.path.join(lib_path, '__init__.py')):
+                self._load_lib(entry, lib_path)
+
+    def _load_lib(self, name: str, path: str):
+        """Charge le module Python d'une lib (sans l'activer)."""
+        manifest_path = os.path.join(path, 'manifest.json')
+        if not os.path.isfile(manifest_path):
+            self._load_errors[name] = f"manifest.json manquant dans {path}"
+            return
+        
+        try:
+            with open(manifest_path, 'r', encoding='utf-8') as f:
+                manifest = json.load(f)
+
+            module = self._import_module(name, path)
+
+            if not hasattr(module, 'DSL_FUNCTIONS') or not hasattr(module, 'DSL_COMMANDS'):
+                self._load_errors[name] = "__init__.py doit exposer DSL_FUNCTIONS et DSL_COMMANDS"
+                return
+
+            self._loaded[name] = {
+                'manifest': manifest,
+                'module': module,
+                'functions': module.DSL_FUNCTIONS,  
+                'commands': module.DSL_COMMANDS,    
+                'path': path,
+            }
+        except Exception:
+            self._load_errors[name] = traceback.format_exc()
+
+    def _import_module(self, name: str, path: str):
+        """Import dynamique d'un dossier-paquet Python."""
+        parent = os.path.dirname(path)
+        if parent not in sys.path:
+            sys.path.insert(0, parent)
+        
+        spec = importlib.util.spec_from_file_location(
+            f'lista_lib_{name}',
+            os.path.join(path, '__init__.py'),
+            submodule_search_locations=[path]
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[f'lista_lib_{name}'] = module
+        spec.loader.exec_module(module)
+        return module
