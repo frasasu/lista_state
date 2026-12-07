@@ -1,4 +1,4 @@
-""" Module de gesstion des librairies"""
+""" Module de gestion des librairies"""
 
 import os
 import sys
@@ -10,7 +10,7 @@ import zipfile
 import tempfile
 import hashlib
 from datetime import datetime
-from typing import List,Dict,Any,Optional
+from typing import Dict, Any, List, Optional
 
 #configuration
 
@@ -67,7 +67,6 @@ def get_appdata_path():
 def _get_base_dir():
     """
     Retourne le dossier racine du projet.
-
     """
     base = get_base_path()
     
@@ -197,6 +196,7 @@ def _find_cache_dir():
             default = os.path.join(os.getcwd(), 'registry', 'cache')
             os.makedirs(default, exist_ok=True)
             return default
+        
 LIBS_DIR = _find_libs_dir()
 REGISTRY_DIR = _find_registry_dir()
 CACHE_DIR = _find_cache_dir()
@@ -792,3 +792,34 @@ def get_registry_stats_formatted() -> Dict[str, Any]:
     except Exception as e:
         add_msg('error', f"  ✗ Erreur : {e}")
         result["success"] = False
+    return result
+
+def _print_lib_summary(manifest):
+    if not manifest:
+        return
+    
+    msg_collector.add('info', f"📚 {manifest.get('display_name', manifest.get('name', '?'))}")
+    msg_collector.add('info', f"  Version   : {manifest.get('version', '?')}")
+    msg_collector.add('info', f"  Auteur    : {manifest.get('author', '?')}")
+    
+    functions = manifest.get('dsl_functions', [])
+    if functions:
+        msg_collector.add('info', f"  Fonctions : {', '.join(functions)}")
+    
+    commands = manifest.get('dsl_commands', [])
+    if commands:
+        msg_collector.add('info', f"  Commandes : {', '.join(commands)}")
+    
+    msg_collector.add('info', f"  Dans le DSL Lista State :")
+    msg_collector.add('info', f"    Use {manifest.get('name', '<lib>')}")
+
+def _update_local_index(lib_name, manifest, source):
+    idx = _load_local_index()
+    idx[lib_name] = {
+        'version': manifest.get('version', '?'),
+        'source': source,
+        'installed_at': _now()
+    }
+    _save_local_index(idx)
+
+    
