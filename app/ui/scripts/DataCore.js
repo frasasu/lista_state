@@ -10,6 +10,19 @@ export const DataCore = {
             editorFontSize: 14
         }
     },
+    update(name, data) {
+        this.sessionName = name;
+
+        if (data.settings) {
+            this.payload = data;
+        } else {
+            this.payload = {
+                ...data,
+                settings: this.payload.settings,
+                analysis_results: data.analysis_results || this.payload.analysis_results || {}
+            };
+        }
+    },
 
 };
 //Export par defaut pour la comptabilite
