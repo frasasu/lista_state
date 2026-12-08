@@ -98,6 +98,118 @@ class AnalysisManager {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
     }
+    _highlightDSL(code) {
+        if (!code) return '';
+
+        let inMultiLineComment = false;
+        const lines = code.split('\n');
+        const highlightedLines = [];
+
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+            let line = lines[lineIdx];
+            let processed = '';
+
+            if (inMultiLineComment) {
+                let endIdx = line.indexOf('*/');
+                if (endIdx !== -1) {
+                    processed += `<span class="dsl-comment">${this._escapeHtml(line.slice(0, endIdx + 2))}</span>`;
+                    inMultiLineComment = false;
+                    const rest = line.slice(endIdx + 2);
+                    if (rest.trim()) {
+                        processed += this._tokenizeAndHighlightLine(rest);
+                    }
+                } else {
+                    processed = `<span class="dsl-comment">${this._escapeHtml(line)}</span>`;
+                }
+            } else {
+                let startIdx = -1;
+                let searchIdx = 0;
+                let inString = false;
+                let stringChar = '';
+
+                while (searchIdx < line.length) {
+                    const ch = line[searchIdx];
+
+                    if (ch === '"' || ch === "'") {
+                        if (!inString) {
+                            inString = true;
+                            stringChar = ch;
+                        } else if (ch === stringChar && line[searchIdx - 1] !== '\\') {
+                            inString = false;
+                        }
+                    }
+
+                    if (!inString && ch === '/' && searchIdx + 1 < line.length && line[searchIdx + 1] === '*') {
+                        startIdx = searchIdx;
+                        break;
+                    }
+                    searchIdx++;
+                }
+
+                if (startIdx !== -1) {
+                    const before = line.slice(0, startIdx);
+                    processed = before ? this._tokenizeAndHighlightLine(before) : '';
+
+                    const commentPart = line.slice(startIdx);
+                    let endIdx = commentPart.indexOf('*/');
+                    if (endIdx !== -1) {
+                        processed += `<span class="dsl-comment">${this._escapeHtml(commentPart.slice(0, endIdx + 2))}</span>`;
+                        const rest = commentPart.slice(endIdx + 2);
+                        if (rest.trim()) {
+                            processed += this._tokenizeAndHighlightLine(rest);
+                        }
+                    } else {
+                        processed += `<span class="dsl-comment">${this._escapeHtml(commentPart)}</span>`;
+                        inMultiLineComment = true;
+                    }
+                } else {
+                    let commentType = null;
+                    let commentIdx = -1;
+                    inString = false;
+                    stringChar = '';
+
+                    for (let idx = 0; idx < line.length; idx++) {
+                        const ch = line[idx];
+
+                        if (ch === '"' || ch === "'") {
+                            if (!inString) {
+                                inString = true;
+                                stringChar = ch;
+                            } else if (ch === stringChar && line[idx - 1] !== '\\') {
+                                inString = false;
+                            }
+                        }
+
+                        if (!inString) {
+                            if (ch === '/' && idx + 1 < line.length && line[idx + 1] === '/') {
+                                commentType = '//';
+                                commentIdx = idx;
+                                break;
+                            }
+                            if (ch === '#') {
+                                commentType = '#';
+                                commentIdx = idx;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (commentIdx !== -1) {
+                        const before = line.slice(0, commentIdx);
+                        const comment = line.slice(commentIdx);
+                        processed = this._tokenizeAndHighlightLine(before);
+                        processed += `<span class="dsl-comment">${this._escapeHtml(comment)}</span>`;
+                    } else {
+                        processed = this._tokenizeAndHighlightLine(line);
+                    }
+                }
+            }
+
+            highlightedLines.push(processed);
+        }
+
+        return highlightedLines.join('\n');
+    }
 
 
 
