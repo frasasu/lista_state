@@ -324,7 +324,37 @@ class AnalysisManager {
         return 'plain';
     }
 
-
+    _renderToken(token) {
+        const escaped = this._escapeHtml(token.value);
+        switch (token.type) {
+            case 'keyword':
+                return `<span class="dsl-keyword">${escaped}</span>`;
+            case 'function':
+                return `<span class="dsl-function">${escaped}</span>`;
+            case 'lib-function':
+                return `<span class="dsl-lib-function">${escaped}</span>`;
+            case 'lib-command':
+                return `<span class="dsl-lib-command">${escaped}</span>`;
+            case 'string':
+                return `<span class="dsl-string">${escaped}</span>`;
+            case 'number':
+                return `<span class="dsl-number">${escaped}</span>`;
+            case 'boolean':
+                return `<span class="dsl-boolean">${escaped}</span>`;
+            case 'operator':
+                return `<span class="dsl-operator">${escaped}</span>`;
+            case 'bracket':
+                return `<span class="dsl-bracket">${escaped}</span>`;
+            case 'function-call':
+                return `<span class="dsl-function-call">${escaped}</span>`;
+            case 'variable-assign':
+                return `<span class="dsl-variable-assign">${escaped}</span>`;
+            case 'object-key':
+                return `<span class="dsl-object-key">${escaped}</span>`;
+            default:
+                return escaped;
+        }
+    }
 
 
 }
