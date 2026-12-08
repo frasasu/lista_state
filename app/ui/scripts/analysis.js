@@ -356,5 +356,43 @@ class AnalysisManager {
         }
     }
 
+    // ============================================================
+    // AUTO-COMPLÉTION
+    // ============================================================
+
+    loadSuggestions() {
+        const keywords = [
+            'Load', 'Transform', 'Analyze', 'Use', 'Describe', 'Show', 'Filter', 'Filter', 'Viz',
+            'Select', 'Group', 'group_by', 'join', 'drop', 'Create', 'Rename', 'Sort', 'Limit', 'agg',
+            'With', 'with', 'as', 'by', 'on', 'from', 'into', 'describe', 'describe_all', 'Stats', 'stats',
+            'select', 'drop', 'drop_na', 'fill_na', 'WHEN', 'CASE', 'END', 'THEN', 'ELSE', 'create_feature'
+        ];
+        const functions = [
+            'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STD', 'VAR', 'MEDIAN', 'MODE',
+            'RANK', 'DENSE_RANK', 'ROW_NUMBER', 'FIRST', 'LAST', 'LAG', 'LEAD', 'NTILE'
+        ];
+        const libFunctions = [
+            'SHAPIRO', 'LILLIEFORS', 'JARQUE_BERA', 'IS_NORMAL',
+            'TTEST', 'TTEST_ONE', 'WELCH_TTEST', 'PAIRED_TTEST',
+            'PEARSON', 'SPEARMAN', 'KENDALL', 'CORR_PVALUE',
+            'ANOVA', 'ANOVA_ONE', 'TUKEY_HSD',
+            'MANNWHITNEY', 'WILCOXON', 'KRUSKAL', 'FRIEDMAN',
+            'CHI2', 'CHI2_TEST', 'FISHER_EXACT', 'CRAMERS_V',
+            'LINEAR_REG', 'MULTIPLE_REG', 'R_SQUARED', 'PREDICT',
+            'AUTOCORR', 'LJUNG_BOX', 'TREND', 'SEASONALITY'
+        ];
+        const libCommands = [
+            'TestNorm', 'TestCorr', 'TestANOVA', 'TestNonParam',
+            'Regression', 'Contingency', 'TimeSeries'
+        ];
+
+        this.suggestions = [
+            ...keywords.map(k => ({ word: k, type: 'keyword', desc: 'Mot-clé DSL' })),
+            ...functions.map(f => ({ word: f, type: 'function', desc: 'Fonction intégrée' })),
+            ...libFunctions.map(f => ({ word: f, type: 'lib-function', desc: 'Fonction de librairie' })),
+            ...libCommands.map(c => ({ word: c, type: 'lib-command', desc: 'Commande de librairie' }))
+        ];
+    }
+
 
 }
