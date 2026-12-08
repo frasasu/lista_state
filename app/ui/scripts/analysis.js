@@ -2240,3 +2240,13 @@ window.toggleFullscreen = (btn) => {
     const card = btn.closest('.svg-card');
     if (card) toggleFullscreen(card.querySelector('.svg-container'));
 };
+// ============================================================
+// EXPORT & INIT
+// ============================================================
+
+export { displayEvaluatorResults };
+
+const analysisManager = new AnalysisManager();
+analysisManager.Init();
+analysisManager.EventListeners();
+window.analysisManager = analysisManager;
