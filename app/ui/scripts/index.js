@@ -501,4 +501,192 @@ class DataTableManager {
         }
     }
 
+    setupEventListeners() {
+        document.getElementById("submit_add_row").addEventListener("click", async(e) => {
+            e.stopPropagation();
+
+            if (!this.currentNameTable || !this.core.payload.tables[this.currentNameTable]) {
+                alert("Aucune table sélectionnée !");
+                return;
+            }
+
+            const tableData = this.core.payload.tables[this.currentNameTable];
+
+            const headers = document.querySelectorAll(
+                ".modal_add_row .modal-content .div_editable .add_row.header"
+            );
+            const valuesDiv = document.querySelectorAll(
+                ".modal_add_row .modal-content .div_editable .add_row.value"
+            );
+
+            const columns_for_added = Array.from(headers).map(h => h.textContent.trim());
+            const datas_added_for_row = Array.from(valuesDiv).map(v => v.textContent.trim());
+
+            if (columns_for_added.length !== datas_added_for_row.length) {
+                alert("Erreur : nombre de valeurs différent du nombre de colonnes.");
+                return;
+            }
+
+            // Permettre les cellules vides (qui seront des chaînes vides intentionnelles)
+            // Note: on ne force plus à remplir toutes les cellules
+
+            const newRowData = {};
+
+            for (let i = 0; i < columns_for_added.length; i++) {
+                // Si l'utilisateur a laissé vide, c'est une chaîne vide intentionnelle
+                newRowData[columns_for_added[i]] = datas_added_for_row[i] === "" ? EMPTY_STRING : datas_added_for_row[i];
+            }
+
+            const columns = Object.keys(tableData);
+
+            for (let column of columns) {
+                if (!Array.isArray(tableData[column])) {
+                    console.error(`Erreur: ${column} n'est pas un tableau`);
+                    continue;
+                }
+                // Si la colonne n'est pas dans newRowData, c'est une valeur manquante (null)
+                const valueToAdd = newRowData[column] !== undefined ? newRowData[column] : MISSING_VALUE;
+                tableData[column].push(valueToAdd);
+            }
+
+            const rowCounts = columns.map(col => tableData[col].length);
+            const allSameLength = rowCounts.every(count => count === rowCounts[0]);
+
+            if (!allSameLength) {
+                const targetLength = Math.max(...rowCounts);
+                for (let column of columns) {
+                    while (tableData[column].length < targetLength) {
+                        tableData[column].push(MISSING_VALUE); // Valeur manquante pour les trous
+                    }
+                }
+            }
+
+            this.displayTable(this.currentNameTable);
+            await this.core.save();
+
+            document.getElementById("modal_add_row").style.display = "none";
+
+            const div_editable = document.querySelector(".modal_add_row .modal-content .div_editable");
+            const valueCells = div_editable.querySelectorAll(".add_row.value");
+            valueCells.forEach(cell => cell.textContent = "");
+        });
+
+        document.querySelector(".modal_add_row .modal-content .footer .cancel_add_row").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.getElementById("modal_add_row").style.display = "none";
+        });
+
+        document.querySelector("#modal_add_column .add_column_new").addEventListener("click", async(e) => {
+            e.stopPropagation();
+
+            const input = document.getElementById("name_column_new");
+            const new_column_added = input.value.trim();
+
+            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable])
+            const currentTable = this.core.payload.tables[this.currentNameTable];
+
+            if (new_column_added && this.currentNameTable !== "") {
+                if (Columns.includes(new_column_added)) {
+                    alert("Cette colonne existe déjà !");
+                    return;
+                }
+
+                const rowCount = Columns.length > 0 ? currentTable[Columns[0]].length : 0;
+                // Nouvelle colonne initialisée avec des valeurs manquantes (null)
+                currentTable[new_column_added] = Array(rowCount).fill(MISSING_VALUE);
+
+                this.displayTable(this.currentNameTable);
+                await this.core.save();
+                input.value = "";
+                document.getElementById("modal_add_column").style.display = "none";
+                document.getElementById("modal_table_utils").style.display = "none";
+            }
+        });
+
+        document.querySelector("#modal_delete_column .delete_column").addEventListener("click", async(e) => {
+            e.stopPropagation();
+
+            const input = document.getElementById("name_column_delete");
+            const new_column_delete = input.value.trim();
+
+            const Columns = Object.keys(this.core.payload.tables[this.currentNameTable])
+
+            if (new_column_delete && this.currentNameTable !== NaN) {
+                if (!Columns.includes(new_column_delete)) {
+                    alert("Cette colonne n'existe pas !");
+                    return;
+                }
+
+                delete this.core.payload.tables[this.currentNameTable][new_column_delete];
+
+                this.displayTable(this.currentNameTable);
+                await this.core.save();
+                input.value = "";
+                document.getElementById("modal_delete_column").style.display = "none";
+                document.getElementById("modal_table_utils").style.display = "none";
+            }
+        });
+
+        document.querySelector(".modal-add-table .modal-content .footer .cancel").addEventListener("click", function(e) {
+            e.preventDefault();
+            document.getElementById("modal-add-table").style.display = "none";
+        });
+
+        document.querySelector(".modal-delete-table .modal-content .cancel").addEventListener("click", function() {
+            document.getElementById("modal-delete-table").style.display = "none";
+        });
+
+        document.querySelector(".modal-delete-table .delete-table-aply").addEventListener("click", async(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            await this.DeleteTable();
+        });
+
+        document.getElementById("name_table_to_delete").addEventListener("keypress", async(e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                await this.DeleteTable();
+            }
+        });
+
+        document.querySelector(".modal_add_column .modal_content .cancel").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.getElementById("modal_add_column").style.display = "none";
+        });
+
+        document.querySelector(".modal_delete_column .modal_content .cancel").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.getElementById("modal_delete_column").style.display = "none";
+        });
+
+        document.querySelector(".modal_table_utils .modal-content .func_utils .cancel").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.getElementById("modal_table_utils").style.display = "none";
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                const deleteModal = document.getElementById("modal-delete-table");
+                if (deleteModal.style.display === "flex") {
+                    deleteModal.style.display = "none";
+                    document.getElementById("name_table_to_delete").value = "";
+                }
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.ctrlKey && (e.key === 't' || e.key === 'T')) {
+                e.preventDefault();
+                this.SaveCurrentTable();
+            }
+        });
+
+        document.addEventListener("keydown", async(e) => {
+            if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
+                e.preventDefault();
+                await pywebview.api.save_as(this.datas)
+            }
+        });
+    }
+
 }
