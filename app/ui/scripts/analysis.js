@@ -2042,3 +2042,25 @@ function createStatsSection(stats) {
     section.appendChild(grid);
     return section;
 }
+// ============================================================
+// UTILITAIRES COPIE
+// ============================================================
+
+function inlineComputedStyles(source, clone) {
+    const PROPS = [
+        'color','background-color','background','font-weight','font-style',
+        'font-size','font-family','text-align','text-decoration-line',
+        'border-top','border-right','border-bottom','border-left',
+        'border-collapse','border-spacing','border-radius',
+        'padding-top','padding-right','padding-bottom','padding-left',
+        'margin-top','margin-right','margin-bottom','margin-left',
+        'vertical-align','white-space','width'
+    ];
+    const cs = window.getComputedStyle(source);
+    let s = clone.getAttribute('style') || '';
+    PROPS.forEach(p => { const v = cs.getPropertyValue(p); if (v) s += `${p}:${v};`; });
+    clone.setAttribute('style', s);
+    for (let i = 0; i < source.children.length; i++) {
+        if (clone.children[i]) inlineComputedStyles(source.children[i], clone.children[i]);
+    }
+}
