@@ -2199,3 +2199,34 @@ function downloadSVGAsPNG(container, titleHint) {
         alert("Erreur lors du téléchargement");
     }
 }
+
+function toggleFullscreen(container) {
+    if (!container) return;
+    if (!document.fullscreenElement) {
+        (container.requestFullscreen || container.webkitRequestFullscreen || container.msRequestFullscreen).call(container);
+
+        const exitBtn = document.createElement('button');
+        exitBtn.className = 'fullscreen-exit-btn';
+        exitBtn.innerHTML = '✖ Quitter le plein écran';
+        Object.assign(exitBtn.style, {
+            position:'fixed', top:'20px', right:'20px', zIndex:'10000',
+            padding:'10px 20px', background:'#ff6b6b', color:'white',
+            border:'none', borderRadius:'5px', cursor:'pointer',
+            fontSize:'16px', boxShadow:'0 2px 10px rgba(0,0,0,0.2)'
+        });
+        exitBtn.onclick = () => (document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen).call(document);
+        document.body.appendChild(exitBtn);
+
+        const cleanup = () => {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                document.querySelector('.fullscreen-exit-btn')?.remove();
+                document.removeEventListener('fullscreenchange', cleanup);
+                document.removeEventListener('webkitfullscreenchange', cleanup);
+            }
+        };
+        document.addEventListener('fullscreenchange', cleanup);
+        document.addEventListener('webkitfullscreenchange', cleanup);
+    } else {
+        (document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen).call(document);
+    }
+}
