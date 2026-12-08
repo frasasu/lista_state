@@ -18,4 +18,29 @@ class AnalysisManager {
         this._overlay = null;
         this._scrollBound = null;
     }
+    Init() {
+        setTimeout(async() => {
+            await this.core.syncResults();
+
+            if (this.core.payload.analysis) {
+                this.displayListAnalysis();
+                this.populateResultSelect();
+            }
+
+            const first_analysis = Object.keys(this.core.payload.analysis)[0];
+            if (first_analysis) {
+                this.displayAnalysis(first_analysis);
+                this.currentAnalysisName = first_analysis;
+                this.displayListAnalysis();
+                this.populateResultSelect();
+                this.showStoredResults(first_analysis);
+            }
+
+            this.loadSuggestions();
+            this._setupOverlay();
+            this._refreshHighlight();
+            this._syncEditorStyles();
+        }, 300);
+    }
+
 }
