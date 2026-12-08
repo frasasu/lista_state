@@ -1,4 +1,5 @@
 import { DataCore } from "./DataCore.js";
+
 class AnalysisManager {
     constructor() {
         this.core = DataCore;
@@ -18,33 +19,35 @@ class AnalysisManager {
         this._overlay = null;
         this._scrollBound = null;
     }
+
     Init() {
-            setTimeout(async() => {
-                await this.core.syncResults();
+        setTimeout(async() => {
+            await this.core.syncResults();
 
-                if (this.core.payload.analysis) {
-                    this.displayListAnalysis();
-                    this.populateResultSelect();
-                }
+            if (this.core.payload.analysis) {
+                this.displayListAnalysis();
+                this.populateResultSelect();
+            }
 
-                const first_analysis = Object.keys(this.core.payload.analysis)[0];
-                if (first_analysis) {
-                    this.displayAnalysis(first_analysis);
-                    this.currentAnalysisName = first_analysis;
-                    this.displayListAnalysis();
-                    this.populateResultSelect();
-                    this.showStoredResults(first_analysis);
-                }
+            const first_analysis = Object.keys(this.core.payload.analysis)[0];
+            if (first_analysis) {
+                this.displayAnalysis(first_analysis);
+                this.currentAnalysisName = first_analysis;
+                this.displayListAnalysis();
+                this.populateResultSelect();
+                this.showStoredResults(first_analysis);
+            }
 
-                this.loadSuggestions();
-                this._setupOverlay();
-                this._refreshHighlight();
-                this._syncEditorStyles();
-            }, 300);
-        }
-        // ============================================================
-        // OVERLAY MIRROR — SYNTAX HIGHLIGHTING
-        // ============================================================
+            this.loadSuggestions();
+            this._setupOverlay();
+            this._refreshHighlight();
+            this._syncEditorStyles();
+        }, 300);
+    }
+
+    // ============================================================
+    // OVERLAY MIRROR — SYNTAX HIGHLIGHTING
+    // ============================================================
 
     _setupOverlay() {
         const wrapper = document.querySelector('.editor-wrapper');
@@ -81,6 +84,7 @@ class AnalysisManager {
 
         this._overlay.style.padding = style.padding;
     }
+
     _refreshHighlight() {
         if (!this._overlay || !this.editor) return;
         const raw = this.editor.value;
@@ -91,6 +95,7 @@ class AnalysisManager {
         this._overlay.scrollTop = this.editor.scrollTop;
         this._overlay.scrollLeft = this.editor.scrollLeft;
     }
+
     _escapeHtml(text) {
         return text
             .replace(/&/g, '&amp;')
@@ -98,6 +103,7 @@ class AnalysisManager {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
     }
+
     _highlightDSL(code) {
         if (!code) return '';
 
@@ -210,12 +216,14 @@ class AnalysisManager {
 
         return highlightedLines.join('\n');
     }
+
     _tokenizeAndHighlightLine(line) {
         if (!line || !line.trim()) return this._escapeHtml(line);
 
         const tokens = this._tokenizeLine(line);
         return tokens.map(t => this._renderToken(t)).join('');
     }
+
     _tokenizeLine(line) {
         const tokens = [];
         let i = 0;
@@ -272,6 +280,7 @@ class AnalysisManager {
         }
         return tokens;
     }
+
     _classifyWord(word, line, afterIdx) {
         const KEYWORDS = new Set([
             'Load', 'Transform', 'Analyze', 'Use', 'Describe', 'Show', 'Filter', 'filter', 'Viz',
@@ -512,32 +521,35 @@ class AnalysisManager {
             }
         });
     }
+
     _hideSuggestions() {
         const el = document.getElementById('dslSuggestions');
         if (el) el.remove();
     }
+
     _insertSuggestion(word) {
-            const textarea = this.editor;
-            const pos = textarea.selectionStart;
-            const text = textarea.value;
+        const textarea = this.editor;
+        const pos = textarea.selectionStart;
+        const text = textarea.value;
 
-            let start = pos;
-            while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+        let start = pos;
+        while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
 
-            textarea.value = text.slice(0, start) + word + text.slice(pos);
+        textarea.value = text.slice(0, start) + word + text.slice(pos);
 
-            const newPos = start + word.length;
-            textarea.selectionStart = newPos;
-            textarea.selectionEnd = newPos;
+        const newPos = start + word.length;
+        textarea.selectionStart = newPos;
+        textarea.selectionEnd = newPos;
 
-            this._hideSuggestions();
-            textarea.focus();
-            this.updateLineNumbers();
-            this._refreshHighlight();
-        }
-        // ============================================================
-        // GESTION DE L'ÉDITEUR
-        // ============================================================
+        this._hideSuggestions();
+        textarea.focus();
+        this.updateLineNumbers();
+        this._refreshHighlight();
+    }
+
+    // ============================================================
+    // GESTION DE L'ÉDITEUR
+    // ============================================================
 
     displayAnalysis(name) {
         if (!name || !this.core.payload.analysis[name]) {
@@ -554,6 +566,7 @@ class AnalysisManager {
             this._syncEditorStyles();
         }, 30);
     }
+
     shwowAnalysis(me) {
         this.saveCurrentAnalysis();
         this.currentAnalysisName = me.innerText;
@@ -562,6 +575,7 @@ class AnalysisManager {
         this.populateResultSelect();
         this.showStoredResults(me.innerText);
     }
+
     updateLineNumbers() {
         if (!this.lineNumbers || !this.editor) return;
         const count = this.editor.value.split('\n').length;
@@ -571,183 +585,185 @@ class AnalysisManager {
         }
         this.lineNumbers.innerHTML = html;
     }
+
     EventListeners() {
+        this.updateLineNumbers();
+
+        setTimeout(() => this._syncEditorStyles(), 10);
+
+        this.editor.addEventListener('input', () => {
             this.updateLineNumbers();
 
-            setTimeout(() => this._syncEditorStyles(), 10);
+            clearTimeout(this.highlightTimeout);
+            this.highlightTimeout = setTimeout(() => this._refreshHighlight(), 80);
 
-            this.editor.addEventListener('input', () => {
-                this.updateLineNumbers();
+            const text = this.editor.value;
+            const pos = this.editor.selectionStart;
+            let start = pos;
+            while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+            const prefix = text.slice(start, pos);
 
-                clearTimeout(this.highlightTimeout);
-                this.highlightTimeout = setTimeout(() => this._refreshHighlight(), 80);
+            if (prefix.length >= 2) {
+                this._showSuggestions(prefix);
+            } else {
+                this._hideSuggestions();
+            }
+        });
 
+        this.editor.addEventListener('scroll', () => {
+            if (this.lineNumbers) {
+                this.lineNumbers.scrollTop = this.editor.scrollTop;
+            }
+        });
+
+        this.editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === ' ') {
+                e.preventDefault();
                 const text = this.editor.value;
                 const pos = this.editor.selectionStart;
                 let start = pos;
                 while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
-                const prefix = text.slice(start, pos);
+                this._showSuggestions(text.slice(start, pos));
+                return;
+            }
 
-                if (prefix.length >= 2) {
-                    this._showSuggestions(prefix);
+            const container = document.getElementById('dslSuggestions');
+
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && container) {
+                e.preventDefault();
+                const items = [...container.querySelectorAll('.suggestion-item')];
+                if (!items.length) return;
+
+                let idx = items.findIndex(el => el.classList.contains('active'));
+                items[idx] ? .classList.remove('active');
+
+                if (e.key === 'ArrowDown') {
+                    idx = (idx + 1) % items.length;
                 } else {
-                    this._hideSuggestions();
+                    idx = (idx - 1 + items.length) % items.length;
                 }
-            });
+                items[idx].classList.add('active');
+                items[idx].scrollIntoView({ block: 'nearest' });
+                return;
+            }
 
-            this.editor.addEventListener('scroll', () => {
-                if (this.lineNumbers) {
-                    this.lineNumbers.scrollTop = this.editor.scrollTop;
-                }
-            });
-
-            this.editor.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.key === ' ') {
+            if (e.key === 'Enter' && !e.shiftKey && container) {
+                const active = container.querySelector('.suggestion-item.active');
+                if (active) {
                     e.preventDefault();
-                    const text = this.editor.value;
-                    const pos = this.editor.selectionStart;
-                    let start = pos;
-                    while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
-                    this._showSuggestions(text.slice(start, pos));
+                    this._insertSuggestion(active.dataset.word);
+                    return;
+                }
+                this._hideSuggestions();
+            }
+
+            if (e.key === 'Tab' && container) {
+                const active = container.querySelector('.suggestion-item.active');
+                if (active) {
+                    e.preventDefault();
+                    this._insertSuggestion(active.dataset.word);
+                    return;
+                }
+            }
+
+            if (e.key === 'Escape') {
+                this._hideSuggestions();
+            }
+        });
+
+        this.editor.addEventListener('blur', () => {
+            setTimeout(() => this._hideSuggestions(), 150);
+        });
+
+        document.querySelector(".analysis .left .bottom .box .new")
+            .addEventListener("click", (e) => {
+                e.preventDefault();
+                document.getElementById("modal-new-analysis").style.display = "flex";
+            });
+
+        document.querySelector(".analysis .left .bottom .box .delete")
+            .addEventListener("click", (e) => {
+                e.preventDefault();
+                document.getElementById("modal-delete-analysis").style.display = "flex";
+            });
+
+        document.querySelector(".modal-delete-analysis .modal-content .btns .cancel")
+            .addEventListener("click", () => {
+                document.getElementById("modal-delete-analysis").style.display = "none";
+            });
+
+        document.querySelector(".modal-new-analysis .modal-content .btns .cancel")
+            .addEventListener("click", () => {
+                document.getElementById("modal-new-analysis").style.display = "none";
+            });
+
+        document.querySelector(".modal-new-analysis .modal-content .btns .add_new")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                const name = document.querySelector(".modal-new-analysis .modal-content .input input").value.trim();
+                if (!name) return;
+
+                if (Object.keys(this.core.payload.analysis).includes(name)) {
+                    alert(`L'analyse "${name}" existe déjà.`);
                     return;
                 }
 
-                const container = document.getElementById('dslSuggestions');
-
-                if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && container) {
-                    e.preventDefault();
-                    const items = [...container.querySelectorAll('.suggestion-item')];
-                    if (!items.length) return;
-
-                    let idx = items.findIndex(el => el.classList.contains('active'));
-                    items[idx] ? .classList.remove('active');
-
-                    if (e.key === 'ArrowDown') {
-                        idx = (idx + 1) % items.length;
-                    } else {
-                        idx = (idx - 1 + items.length) % items.length;
-                    }
-                    items[idx].classList.add('active');
-                    items[idx].scrollIntoView({ block: 'nearest' });
-                    return;
-                }
-
-                if (e.key === 'Enter' && !e.shiftKey && container) {
-                    const active = container.querySelector('.suggestion-item.active');
-                    if (active) {
-                        e.preventDefault();
-                        this._insertSuggestion(active.dataset.word);
-                        return;
-                    }
-                    this._hideSuggestions();
-                }
-
-                if (e.key === 'Tab' && container) {
-                    const active = container.querySelector('.suggestion-item.active');
-                    if (active) {
-                        e.preventDefault();
-                        this._insertSuggestion(active.dataset.word);
-                        return;
-                    }
-                }
-
-                if (e.key === 'Escape') {
-                    this._hideSuggestions();
-                }
+                this.core.payload.analysis[name] = "# Nouvelle analyse\nLoad demo as data\nDescribe demo";
+                this.currentAnalysisName = name;
+                this.displayAnalysis(name);
+                this.displayListAnalysis();
+                this.populateResultSelect();
+                await this.core.save();
+                document.getElementById("modal-new-analysis").style.display = "none";
+                alert(`Le fichier d'analyse "${name}" est sauvegardé avec succès.`);
             });
 
-            this.editor.addEventListener('blur', () => {
-                setTimeout(() => this._hideSuggestions(), 150);
+        document.querySelector(".modal-delete-analysis .modal-content .btns .delete")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                const name = document.querySelector(".modal-delete-analysis .modal-content .input input").value.trim();
+                this.deleteAnalysis(name);
             });
 
-            document.querySelector(".analysis .left .bottom .box .new")
-                .addEventListener("click", (e) => {
-                    e.preventDefault();
-                    document.getElementById("modal-new-analysis").style.display = "flex";
-                });
-
-            document.querySelector(".analysis .left .bottom .box .delete")
-                .addEventListener("click", (e) => {
-                    e.preventDefault();
-                    document.getElementById("modal-delete-analysis").style.display = "flex";
-                });
-
-            document.querySelector(".modal-delete-analysis .modal-content .btns .cancel")
-                .addEventListener("click", () => {
-                    document.getElementById("modal-delete-analysis").style.display = "none";
-                });
-
-            document.querySelector(".modal-new-analysis .modal-content .btns .cancel")
-                .addEventListener("click", () => {
-                    document.getElementById("modal-new-analysis").style.display = "none";
-                });
-
-            document.querySelector(".modal-new-analysis .modal-content .btns .add_new")
-                .addEventListener("click", async(e) => {
-                    e.preventDefault();
-                    const name = document.querySelector(".modal-new-analysis .modal-content .input input").value.trim();
-                    if (!name) return;
-
-                    if (Object.keys(this.core.payload.analysis).includes(name)) {
-                        alert(`L'analyse "${name}" existe déjà.`);
-                        return;
-                    }
-
-                    this.core.payload.analysis[name] = "# Nouvelle analyse\nLoad demo as data\nDescribe demo";
-                    this.currentAnalysisName = name;
-                    this.displayAnalysis(name);
-                    this.displayListAnalysis();
-                    this.populateResultSelect();
-                    await this.core.save();
-                    document.getElementById("modal-new-analysis").style.display = "none";
-                    alert(`Le fichier d'analyse "${name}" est sauvegardé avec succès.`);
-                });
-
-            document.querySelector(".modal-delete-analysis .modal-content .btns .delete")
-                .addEventListener("click", async(e) => {
-                    e.preventDefault();
-                    const name = document.querySelector(".modal-delete-analysis .modal-content .input input").value.trim();
-                    this.deleteAnalysis(name);
-                });
-
-            document.addEventListener("keydown", (e) => {
-                if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
-                    e.preventDefault();
-                    if (this.currentAnalysisName) {
-                        this.deleteAnalysis(this.currentAnalysisName);
-                    }
+        document.addEventListener("keydown", (e) => {
+            if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
+                e.preventDefault();
+                if (this.currentAnalysisName) {
+                    this.deleteAnalysis(this.currentAnalysisName);
                 }
+            }
+        });
+
+        document.querySelector(".analysis .left .bottom .box .run")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                await this.runAnalysis();
             });
 
-            document.querySelector(".analysis .left .bottom .box .run")
-                .addEventListener("click", async(e) => {
-                    e.preventDefault();
-                    await this.runAnalysis();
-                });
-
-            this.resultSelect.addEventListener('change', (e) => {
-                const selected = e.target.value;
-                if (selected) {
-                    this.showStoredResults(selected);
-                    if (this.core.payload.analysis[selected]) {
-                        this.currentAnalysisName = selected;
-                        this.displayAnalysis(selected);
-                        this.highlightCurrentAnalysis();
-                    }
-                } else {
-                    this.resultContent.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+        this.resultSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (selected) {
+                this.showStoredResults(selected);
+                if (this.core.payload.analysis[selected]) {
+                    this.currentAnalysisName = selected;
+                    this.displayAnalysis(selected);
+                    this.highlightCurrentAnalysis();
                 }
-            });
+            } else {
+                this.resultContent.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+            }
+        });
 
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && document.fullscreenElement) {
-                    document.exitFullscreen();
-                }
-            });
-        }
-        // ============================================================
-        // MÉTHODES EXISTANTES
-        // ============================================================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        });
+    }
+
+    // ============================================================
+    // MÉTHODES EXISTANTES
+    // ============================================================
 
     async deleteAnalysis(name) {
         if (!this.core.sessionName) {
@@ -779,6 +795,7 @@ class AnalysisManager {
             this.resultContent.innerHTML = '<div class="no-results">Aucune analyse disponible</div>';
         }
     }
+
     async saveCurrentAnalysis() {
         if (!this.currentAnalysisName) {
             alert('Aucune analyse selectionnée!');
@@ -787,6 +804,7 @@ class AnalysisManager {
         this.core.payload.analysis[this.currentAnalysisName] = this.editor.value;
         await this.core.save();
     }
+
     async runAnalysis() {
         const code = this.editor.value;
         const settings = this.core.getSettings();
@@ -839,10 +857,12 @@ class AnalysisManager {
             this.showResultTab();
         }
     }
+
     showResultsInResultTab(results, settings) {
         displayEvaluatorResults(results, settings, this.resultContent);
         this.hasResults = true;
     }
+
     displayResultsInAnalysis(results, settings) {
         const rightPanel = document.querySelector(".analysis .right");
         if (!rightPanel) return;
@@ -858,6 +878,7 @@ class AnalysisManager {
         this.buildResultSections(container, this.groupResults(results));
         rightPanel.appendChild(container);
     }
+
     groupResults(results) {
         const grouped = {
             table: [],
@@ -893,6 +914,7 @@ class AnalysisManager {
         });
         return grouped;
     }
+
     buildResultSections(container, grouped) {
         if (grouped.error.length > 0) container.appendChild(createErrorSection(grouped.error));
         if (grouped.svg.length > 0) container.appendChild(createSVGSection(grouped.svg));
@@ -907,6 +929,7 @@ class AnalysisManager {
             container.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
         }
     }
+
     showStoredResults(name) {
         const results = this.core.getResults(name);
         if (results && results.length > 0) {
@@ -917,6 +940,7 @@ class AnalysisManager {
             this.hasResults = false;
         }
     }
+
     showResultTab() {
         const resultTab = document.getElementById('resultTab');
         if (resultTab) {
@@ -928,6 +952,7 @@ class AnalysisManager {
             dataManager.switchTab('result');
         }
     }
+
     showAnalysisLoading() {
         this.resultContent.innerHTML = `
             <div class="analysis-loading">
@@ -936,6 +961,7 @@ class AnalysisManager {
             </div>
         `;
     }
+
     displayListAnalysis() {
         const names = Object.keys(this.core.payload.analysis);
         this.list_analysis.innerHTML = "";
@@ -948,12 +974,14 @@ class AnalysisManager {
             this.list_analysis.appendChild(div);
         }
     }
+
     highlightCurrentAnalysis() {
         if (!this.list_analysis) return;
         this.list_analysis.querySelectorAll(".div div").forEach(item => {
             item.classList.toggle("active", item.textContent === this.currentAnalysisName);
         });
     }
+
     populateResultSelect() {
         const names = Object.keys(this.core.payload.analysis);
         const withResults = this.core.getAnalysesWithResults();
@@ -968,4 +996,69 @@ class AnalysisManager {
             this.resultSelect.appendChild(opt);
         }
     }
+} // ============================================================
+// FONCTIONS D'AFFICHAGE DES RÉSULTATS
+// ============================================================
+
+function displayEvaluatorResults(results, settings = {}, container = null) {
+    const target = container || document.querySelector(".analysis .right");
+    if (!target) return;
+    target.innerHTML = "";
+
+    if (!results || results.length === 0) {
+        target.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+        return;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "evaluator-results";
+
+    const grouped = {
+        table: [],
+        analysis: [],
+        stats: [],
+        describe: [],
+        describe_all: [],
+        summary: [],
+        svg: [],
+        info: [],
+        success: [],
+        error: [],
+        lib_command: []
+    };
+
+    results.forEach(r => {
+        if (r.type === 'svg') {
+            grouped.svg.push(r);
+        } else if (r.type === 'analysis' && r.content ? .type === 'stats') {
+            grouped.stats.push(r);
+        } else if (r.type === 'analysis' && r.content ? .type === 'describe') {
+            grouped.describe.push(r.content);
+        } else if (r.type === 'analysis' && r.content ? .type === 'describe_all') {
+            grouped.describe_all.push(r.content);
+        } else if (r.type === 'analysis' && r.content ? .type === 'summary') {
+            grouped.summary.push(r.content);
+        } else if (r.type === 'lib_command') {
+            grouped.lib_command.push(r);
+        } else if (grouped[r.type] !== undefined) {
+            grouped[r.type].push(r);
+        } else {
+            grouped.info.push(r);
+        }
+    });
+
+    if (grouped.error.length > 0) wrap.appendChild(createErrorSection(grouped.error));
+    if (grouped.svg.length > 0) wrap.appendChild(createSVGSection(grouped.svg));
+    if (grouped.lib_command.length > 0) wrap.appendChild(createLibCommandSection(grouped.lib_command));
+    if (grouped.table.length > 0) wrap.appendChild(createTableSection(grouped.table));
+    grouped.summary.forEach(s => wrap.appendChild(createSummarySection(s)));
+    grouped.describe.forEach(d => wrap.appendChild(createDescribeSection(d)));
+    grouped.describe_all.forEach(d => wrap.appendChild(createDescribeAllSection(d)));
+    if (grouped.analysis.length > 0) wrap.appendChild(createAnalysisSection(grouped.analysis));
+    if (grouped.stats.length > 0) wrap.appendChild(createStatsSection(grouped.stats));
+    if (grouped.success.length > 0 || grouped.info.length > 0) {
+        wrap.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
+    }
+
+    target.appendChild(wrap);
 }
