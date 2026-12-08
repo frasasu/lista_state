@@ -839,6 +839,10 @@ class AnalysisManager {
             this.showResultTab();
         }
     }
+    showResultsInResultTab(results, settings) {
+        displayEvaluatorResults(results, settings, this.resultContent);
+        this.hasResults = true;
+    }
 
 
 
