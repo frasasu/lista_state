@@ -562,6 +562,15 @@ class AnalysisManager {
         this.populateResultSelect();
         this.showStoredResults(me.innerText);
     }
+    updateLineNumbers() {
+        if (!this.lineNumbers || !this.editor) return;
+        const count = this.editor.value.split('\n').length;
+        let html = '';
+        for (let i = 1; i <= Math.max(count, 10); i++) {
+            html += i + '<br>';
+        }
+        this.lineNumbers.innerHTML = html;
+    }
 
 
 
