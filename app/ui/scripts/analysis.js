@@ -954,6 +954,18 @@ class AnalysisManager {
             item.classList.toggle("active", item.textContent === this.currentAnalysisName);
         });
     }
+    populateResultSelect() {
+        const names = Object.keys(this.core.payload.analysis);
+        const withResults = this.core.getAnalysesWithResults();
 
-
+        this.resultSelect.innerHTML = '<option value="">-- Sélectionner une analyse --</option>';
+        for (const name of names) {
+            const opt = document.createElement("option");
+            opt.value = name;
+            opt.textContent = name + (withResults.includes(name) ? ' 📊' : '');
+            if (withResults.includes(name)) opt.dataset.hasResults = 'true';
+            if (name === this.currentAnalysisName) opt.selected = true;
+            this.resultSelect.appendChild(opt);
+        }
+    }
 }
