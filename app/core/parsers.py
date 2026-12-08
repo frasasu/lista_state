@@ -188,13 +188,61 @@ class Parser:
             Returns:
                 Dict avec type='use'
             """
-            use_tok = self.consume('USE')  # consomme 'Use'
-            name_tok = self.consume('IDENTIFIER')  # consomme 'test_lib'
+            use_tok = self.consume('USE')  
+            name_tok = self.consume('IDENTIFIER')  
             return create_use_statement(
                 lib_name=name_tok["value"],
                 line=use_tok["line"]
             )
 
-    
+    # Nouvelle commande LIB_COMMAND pour version dictionnaire 
+
+    def parse_lib_command(self, cmd_token) -> dict:
+            """
+            lib_command_stmt ::= LIB_COMMAND IDENTIFIER
+                                ( '[' col_list ']' )?
+                                ( named_args )*
+                                ( 'with' named_args )?
+                                ( 'as' IDENTIFIER )?
+            """
+
+            cmd_name = cmd_token["value"]
+            self.pos += 1  
+
+            source_tok = self.consume('IDENTIFIER')
+            source = source_tok["value"]
+
+            columns = []
+            kwargs = {}
+
+            if self.peek() and self.peek()["type"] == 'LBRACKET':
+                columns = self.parse_list()
+
+            while self.peek() and self.current_is_named_arg():
+                key, val = self.parse_named_arg()
+                kwargs[key] = val
+
+            if self.peek() and self.peek()["type"] == 'WITH':
+                self.pos += 1  
+                while self.peek() and self.current_is_named_arg():
+                    key, val = self.parse_named_arg()
+                    kwargs[key] = val
+
+            alias = None
+            if self.peek() and self.peek()["type"] in ['AS', 'SHIFT_RIGHT']:
+                self.pos += 1  
+                alias_tok = self.consume('IDENTIFIER')
+                alias = alias_tok["value"]
+
+            return create_lib_command_statement(
+                command=cmd_name,
+                source=source,
+                columns=columns,
+                kwargs=kwargs,
+                alias=alias,
+                line=cmd_token["line"]
+            )
+
+
 
 
