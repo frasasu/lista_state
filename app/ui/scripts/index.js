@@ -816,6 +816,11 @@ class DataTableManager {
     openModalAddTable() {
         document.getElementById("modal-add-table").style.display = "flex";
     }
+    openModalDeleteTable() {
+        document.getElementById("modal-delete-table").style.display = "flex";
+    }
+
+
 
 
 
