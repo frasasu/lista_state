@@ -799,6 +799,21 @@ class DataTableManager {
         this.core.payload.tables[this.currentNameTable] = changedDatas;
         await this.core.save();
     }
+    switchTabOption(id) {
+        document.querySelectorAll(".table_added").forEach(tab => {
+            tab.classList.remove("active");
+        });
+        document.querySelectorAll(".table_option").forEach(tab => {
+            tab.classList.remove("active");
+        });
+        document.getElementById(id).classList.add("active");
+        // Ne pas utiliser event si non défini
+        const activeTab = document.querySelector(`.table_added[onclick*="switchTabOption('${id}')"]`);
+        if (activeTab) {
+            activeTab.classList.add("active");
+        }
+    }
+
 
 
 }
