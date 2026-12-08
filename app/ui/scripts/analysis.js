@@ -1339,3 +1339,22 @@ function createLibCommandSection(libCommands) {
     });
     return section;
 }
+function createErrorSection(errors) {
+    const section = document.createElement("div");
+    section.className = "results-section error-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '❌ Erreurs';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    errors.forEach(error => {
+        const card = document.createElement("div");
+        card.className = "error-card";
+        let msg = error.content;
+        if (typeof msg === 'object') msg = msg.message || JSON.stringify(msg);
+        card.innerHTML = `<div class="error-line">Ligne ${error.line || '?'}</div><div class="error-message">${msg}</div>`;
+        section.appendChild(card);
+    });
+    return section;
+}
