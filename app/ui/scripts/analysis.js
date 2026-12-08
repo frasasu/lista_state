@@ -1468,3 +1468,25 @@ function createAnalysisSection(analyses) {
     });
     return section;
 }
+function createInfoSection(messages) {
+    const section = document.createElement("div");
+    section.className = "results-section info-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = 'ℹ️ Informations';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    messages.forEach(msg => {
+        const card = document.createElement("div");
+        card.className = `info-card ${msg.type}`;
+        const icon = msg.type === 'success' ? '✅' : 'ℹ️';
+        card.innerHTML = `
+            <span class="info-icon">${icon}</span>
+            <span class="info-message">${msg.content || msg.content?.message || JSON.stringify(msg.content)}</span>
+            ${msg.line ? `<span class="info-line">ligne ${msg.line}</span>` : ''}
+        `;
+        section.appendChild(card);
+    });
+    return section;
+}
