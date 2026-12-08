@@ -1720,3 +1720,59 @@ function createDescribeAllSection(results) {
 
     return section;
 }
+
+function createSummarySection(results) {
+    const section = document.createElement("div");
+    section.className = "results-section summary-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = `📋 Résumé - ${results.target || 'Table'}`;
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    const data = results.results || {};
+    const grid = document.createElement("div");
+    grid.className = "summary-grid";
+
+    [
+        { label:'Lignes',               value: data.shape?.[0] },
+        { label:'Colonnes',             value: data.shape?.[1] },
+        { label:'Total cellules',       value: data.total_cells },
+        { label:'Cellules manquantes',  value: data.missing_cells },
+        { label:'Colonnes numériques',  value: data.numeric_columns },
+        { label:'Colonnes catégorielles', value: data.categorical_columns }
+    ].forEach(m => {
+        const card = document.createElement("div");
+        card.className = "summary-card";
+        const v = document.createElement("div");
+        v.className = "summary-value";
+        v.textContent = m.value !== undefined ? m.value : '-';
+        const l = document.createElement("div");
+        l.className = "summary-label";
+        l.textContent = m.label;
+        card.appendChild(v);
+        card.appendChild(l);
+        grid.appendChild(card);
+    });
+    section.appendChild(grid);
+
+    if (data.columns?.length > 0) {
+        const cl = document.createElement("div");
+        cl.className = "columns-list";
+        const ct = document.createElement("div");
+        ct.className = "columns-title";
+        ct.textContent = "Colonnes:";
+        cl.appendChild(ct);
+        const cg = document.createElement("div");
+        cg.className = "columns-grid";
+        data.columns.forEach(col => {
+            const tag = document.createElement("span");
+            tag.className = "column-tag";
+            tag.textContent = col;
+            cg.appendChild(tag);
+        });
+        cl.appendChild(cg);
+        section.appendChild(cl);
+    }
+    return section;
+}
