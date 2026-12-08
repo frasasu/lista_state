@@ -1062,3 +1062,81 @@ function displayEvaluatorResults(results, settings = {}, container = null) {
 
     target.appendChild(wrap);
 }
+// ============================================================
+// FORMAT COMPLEX RESULT - VERSION AMÉLIORÉE
+// ============================================================
+
+function formatComplexResult(obj) {
+    if (!obj || typeof obj !== 'object') return String(obj);
+
+    let html = '<div class="complex-result">';
+
+    if (Array.isArray(obj)) {
+        if (obj.length === 0) {
+            html += '<div class="empty-array">📭 Tableau vide</div>';
+        } else {
+            html += `<div class="complex-array-header">📋 Tableau (${obj.length} éléments)</div>`;
+            html += '<ul class="complex-list">';
+            obj.forEach((item, index) => {
+                const isObject = item && typeof item === 'object';
+                const isArray = Array.isArray(item);
+                const icon = isArray ? '📁' : isObject ? '📄' : '•';
+                html += `<li class="complex-list-item ${isObject ? 'has-children' : ''}">
+                    <span class="list-item-index">${index + 1}.</span>
+                    <span class="list-item-icon">${icon}</span>
+                    <span class="list-item-content">${typeof item === 'object' ? formatComplexResult(item) : formatSimpleValue(item)}</span>
+                </li>`;
+            });
+            html += '</ul>';
+        }
+    } else if (obj.type && obj.type === 'dataframe') {
+        html += `<div class="dataframe-result">
+            <div class="dataframe-header">📊 DataFrame</div>
+            <div class="dataframe-info">
+                <span class="dataframe-shape">${obj.shape ? `${obj.shape[0]} lignes × ${obj.shape[1]} colonnes` : ''}</span>
+            </div>
+            ${obj.columns ? `<div class="dataframe-columns">Colonnes: ${obj.columns.join(', ')}</div>` : ''}
+            ${obj.preview ? createDataframePreview(obj) : ''}
+        </div>`;
+    } else {
+        const entries = Object.entries(obj);
+        const hasNested = entries.some(([_, v]) => v && typeof v === 'object');
+        
+        html += `<div class="object-result ${hasNested ? 'nested' : 'flat'}">`;
+        html += `<div class="object-header">📄 Objet (${entries.length} propriétés)</div>`;
+        
+        const simpleProps = entries.filter(([_, v]) => !v || typeof v !== 'object');
+        const complexProps = entries.filter(([_, v]) => v && typeof v === 'object');
+        
+        if (simpleProps.length > 0) {
+            html += '<div class="object-simple-props">';
+            simpleProps.forEach(([k, v]) => {
+                html += `<div class="object-entry simple">
+                    <span class="object-key">${escapeHtml(k)}</span>
+                    <span class="object-value">${formatSimpleValue(v)}</span>
+                </div>`;
+            });
+            html += '</div>';
+        }
+        
+        if (complexProps.length > 0) {
+            html += '<div class="object-complex-props">';
+            complexProps.forEach(([k, v]) => {
+                const isArray = Array.isArray(v);
+                const icon = isArray ? '📁' : '📦';
+                html += `<div class="object-entry complex">
+                    <span class="object-key">${escapeHtml(k)}</span>
+                    <span class="object-value-wrapper">
+                        <span class="complex-indicator">${icon}</span>
+                        ${formatComplexResult(v)}
+                    </span>
+                </div>`;
+            });
+            html += '</div>';
+        }
+        
+        html += '</div>';
+    }
+    html += '</div>';
+    return html;
+}
