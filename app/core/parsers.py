@@ -880,7 +880,6 @@ class Parser:
     def parse_select_arg(self):
         arg = {}
 
-        # [PATCH] Vérifier LIB_FUNCTION dans les types de fonctions
         if self.peek()["type"] in self.function_types:
             arg["expression"] = self.parse_function_call()
         elif self.peek()["type"] == "IDENTIFIER":
@@ -1245,8 +1244,7 @@ class Parser:
             expr = self.parse_expression()
             self.consume("RPAREN")
             return expr
-
-        # [PATCH] Vérifier LIB_FUNCTION dans les types de fonctions
+        
         if token["type"] in self.function_types:
             return self.parse_function_call()
 
