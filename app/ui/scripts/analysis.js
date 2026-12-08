@@ -2115,3 +2115,87 @@ function addSectionCopyButton(titleEl, contentGetter) {
     titleEl.classList.add('section-title-with-copy');
     titleEl.appendChild(createCopyButton(contentGetter, '📋 Copier'));
 }
+
+// ============================================================
+// SVG : TÉLÉCHARGEMENT & PLEIN ÉCRAN
+// ============================================================
+
+function downloadSVGAsPNG(container, titleHint) {
+    const svg = container.querySelector('svg');
+    if (!svg) { alert("Impossible de trouver le graphique"); return; }
+
+    try {
+        const clone = svg.cloneNode(true);
+        if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+        const bbox = svg.getBoundingClientRect();
+        let w = parseFloat(clone.getAttribute('width'))  || bbox.width;
+        let h = parseFloat(clone.getAttribute('height')) || bbox.height;
+
+        if (!w || !h) {
+            const vb = clone.getAttribute('viewBox');
+            if (vb) {
+                const p = vb.split(/\s+/).map(Number);
+                w = w || p[2] || 800;
+                h = h || p[3] || 600;
+            }
+        }
+        w = w || 800; h = h || 600;
+        clone.setAttribute('width', w);
+        clone.setAttribute('height', h);
+
+        const src = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+        const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml;charset=utf-8' }));
+        const img = new Image();
+
+        img.onload = () => {
+            const scale = 2;
+            const canvas = document.createElement('canvas');
+            canvas.width  = w * scale;
+            canvas.height = h * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(url);
+
+            canvas.toBlob(blob => {
+                if (!blob) { alert("Erreur génération PNG"); return; }
+
+                const safeName = (titleHint || 'graphique').toString()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-zA-Z0-9-_]+/g, '_')
+                    .replace(/^_+|_+$/g, '') || 'graphique';
+
+                if (typeof pywebview !== 'undefined' && pywebview.api?.save_chart_image) {
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                        try {
+                            const res = await pywebview.api.save_chart_image(reader.result, `${safeName}.png`);
+                            if (res?.error) alert(`Erreur enregistrement : ${res.error}`);
+                        } catch { alert("Erreur lors de l'enregistrement"); }
+                    };
+                    reader.onerror = () => alert("Erreur lecture image");
+                    reader.readAsDataURL(blob);
+                    return;
+                }
+
+                const pngUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = pngUrl;
+                a.download = `${safeName}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(pngUrl), 200);
+            }, 'image/png');
+        };
+
+        img.onerror = () => { URL.revokeObjectURL(url); alert("Erreur chargement SVG"); };
+        img.src = url;
+    } catch (err) {
+        console.error("Erreur téléchargement:", err);
+        alert("Erreur lors du téléchargement");
+    }
+}
