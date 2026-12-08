@@ -1,3 +1,57 @@
+import re
+from dataclasses import dataclass,field
+from typing import Optional
+
+
+def create_use_statement(lib_name:str,line:int=0) -> dict:
+    """
+        Crée un nœud AST pour la commande USE sous forme de dictionnaire. 
+        Args:
+            lib_name: Nom de la librairie à activer
+            line: Numéro de ligne
+        
+        Returns:
+            Dict représentant la commande USE
+        """
+    return {
+            "type": "use",
+            "lib_name": lib_name,
+            "line": line
+        }
+def create_lib_command_statement(
+        command: str,
+        source: str,
+        columns: list = None,
+        kwargs: dict = None,
+        alias: Optional[str] = None,
+        line: int = 0
+    ) -> dict:
+    """
+       Crée un nœud AST pour une commande de librairie sous forme de dictionnaire.
+        
+        Args:
+            command: Nom de la commande (ex: 'TestNorm', 'Regression')
+            source: Nom du DataFrame source
+            columns: Liste des colonnes (optionnelle)
+            kwargs: Arguments nommés (optionnels)
+            alias: Alias pour le résultat (optionnel)
+            line: Numéro de ligne
+        
+        Returns:
+            Dict représentant la commande de librairie
+        """
+    return {
+            "type": "lib_command",
+            "command": command,
+            "source": source,
+            "columns": columns or [],
+            "kwargs": kwargs or {},
+            "alias": alias,
+            "line": line
+        }
+
+        
+
 class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
