@@ -1357,4 +1357,73 @@ function createErrorSection(errors) {
         section.appendChild(card);
     });
     return section;
+}function createTableSection(tables) {
+    const section = document.createElement("div");
+    section.className = "results-section table-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '📊 Tables';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    tables.forEach(table => {
+        const card = document.createElement("div");
+        card.className = "table-card";
+        const header = document.createElement("div");
+        header.className = "table-header";
+        header.innerHTML = `<span class="table-name">${table.content.name || 'Table'}</span><span class="table-dimensions">${table.content.shape?.[0] || 0} lignes × ${table.content.shape?.[1] || 0} colonnes</span>`;
+        header.appendChild(createCopyButton(() => card, '📋 Copier le tableau'));
+        card.appendChild(header);
+
+        if (table.content.preview?.length > 0) {
+            const tw = document.createElement("div");
+            tw.className = "table-wrapper";
+            const ht = document.createElement("table");
+            ht.className = "data-preview";
+            const thead = document.createElement("thead");
+            const hr = document.createElement("tr");
+            const thI = document.createElement("th");
+            thI.textContent = "#";
+            hr.appendChild(thI);
+            table.content.columns.forEach(col => {
+                const th = document.createElement("th");
+                th.textContent = col;
+                th.title = `Type: ${table.content.types?.[table.content.columns.indexOf(col)] || 'unknown'}`;
+                hr.appendChild(th);
+            });
+            thead.appendChild(hr);
+            ht.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            table.content.preview.forEach((row, idx) => {
+                const tr = document.createElement("tr");
+                const tdI = document.createElement("td");
+                tdI.className = "row-index";
+                tdI.textContent = idx + 1;
+                tr.appendChild(tdI);
+                table.content.columns.forEach(col => {
+                    const td = document.createElement("td");
+                    const v  = row[col];
+                    if (v === null || v === undefined)  { td.textContent = "NULL"; td.className = "null-value"; }
+                    else if (typeof v === 'boolean')    { td.textContent = v ? "✓" : "✗"; td.className = v ? "boolean-true" : "boolean-false"; }
+                    else if (typeof v === 'number')     { td.textContent = v; td.className = "number-value"; }
+                    else                                { td.textContent = String(v); }
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            ht.appendChild(tbody);
+            tw.appendChild(ht);
+            card.appendChild(tw);
+
+            if (table.content.shape?.[0] > table.content.preview.length) {
+                const mi = document.createElement("div");
+                mi.className = "table-more-info";
+                mi.textContent = `... et ${table.content.shape[0] - table.content.preview.length} lignes supplémentaires`;
+                card.appendChild(mi);
+            }
+        }
+        section.appendChild(card);
+    });
+    return section;
 }
