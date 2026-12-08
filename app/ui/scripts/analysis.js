@@ -928,6 +928,14 @@ class AnalysisManager {
             dataManager.switchTab('result');
         }
     }
+    showAnalysisLoading() {
+        this.resultContent.innerHTML = `
+            <div class="analysis-loading">
+                <div class="analysis-loading-spinner"></div>
+                <div class="analysis-loading-text">Analyse en cours...</div>
+            </div>
+        `;
+    }
 
 
 }
