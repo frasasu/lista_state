@@ -2235,3 +2235,8 @@ window.downloadSVG = (btn) => {
     const card = btn.closest('.svg-card');
     if (card) downloadSVGAsPNG(card.querySelector('.svg-container'), card.querySelector('.svg-title')?.textContent);
 };
+
+window.toggleFullscreen = (btn) => {
+    const card = btn.closest('.svg-card');
+    if (card) toggleFullscreen(card.querySelector('.svg-container'));
+};
