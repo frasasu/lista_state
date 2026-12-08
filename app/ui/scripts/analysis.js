@@ -779,6 +779,14 @@ class AnalysisManager {
             this.resultContent.innerHTML = '<div class="no-results">Aucune analyse disponible</div>';
         }
     }
+    async saveCurrentAnalysis() {
+        if (!this.currentAnalysisName) {
+            alert('Aucune analyse selectionnée!');
+            return;
+        }
+        this.core.payload.analysis[this.currentAnalysisName] = this.editor.value;
+        await this.core.save();
+    }
 
 
 
