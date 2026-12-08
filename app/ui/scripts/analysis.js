@@ -394,5 +394,46 @@ class AnalysisManager {
         ];
     }
 
+    _getCaretCoords(textarea, pos) {
+        const mirror = document.createElement('div');
+        const style = window.getComputedStyle(textarea);
+
+        const props = [
+            'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
+            'letterSpacing', 'textTransform', 'wordSpacing', 'tabSize',
+            'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+            'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+            'boxSizing', 'whiteSpace', 'overflowWrap', 'wordBreak', 'width'
+        ];
+        props.forEach(p => { mirror.style[p] = style[p]; });
+
+        mirror.style.position = 'absolute';
+        mirror.style.visibility = 'hidden';
+        mirror.style.top = '-9999px';
+        mirror.style.left = '-9999px';
+        mirror.style.height = 'auto';
+        mirror.style.overflow = 'hidden';
+        mirror.style.whiteSpace = 'pre-wrap';
+        mirror.style.padding = style.padding;
+
+        const textBefore = textarea.value.slice(0, pos);
+        const span = document.createElement('span');
+        span.textContent = textarea.value.slice(pos) || '.';
+
+        mirror.textContent = textBefore;
+        mirror.appendChild(span);
+        document.body.appendChild(mirror);
+
+        const spanRect = span.getBoundingClientRect();
+        const mirrorRect = mirror.getBoundingClientRect();
+
+        document.body.removeChild(mirror);
+
+        const x = spanRect.left - mirrorRect.left;
+        const y = spanRect.top - mirrorRect.top - textarea.scrollTop;
+
+        return { x, y };
+    }
+
 
 }
