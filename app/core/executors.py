@@ -56,27 +56,27 @@ class Evaluator:
         result = []
         for v in values:
             if v is None:
-                result.append(None)  # Préserver None pour valeurs manquantes
+                result.append(None)
             elif isinstance(v, (int, float)):
                 result.append(v)
             elif isinstance(v, str):
                 v_stripped = v.strip()
                 if v_stripped in ["", '.']:
-                    result.append(None)  # Chaîne vide intentionnelle
+                    result.append(None) 
                 else:
                     try:
-                        # Essayer de convertir en nombre
+                       
                         if v_stripped.replace('.', '').replace('-', '').replace('e', '').replace('E', '').isdigit():
                             if '.' in v_stripped or 'e' in v_stripped.lower() or 'E' in v_stripped:
                                 result.append(float(v_stripped))
                             else:
                                 result.append(int(v_stripped))
                         else:
-                            result.append(v_stripped)  # Garder comme chaîne
+                            result.append(v_stripped)  
                     except (ValueError, TypeError):
-                        result.append(v_stripped)  # Garder comme chaîne
+                        result.append(v_stripped)  
             else:
-                result.append(v)  # Autres types (bool, etc.)
+                result.append(v)  
         return result
 
     def _convert_dataframe_columns(self, df: SimpleDataFrame) -> SimpleDataFrame:
@@ -570,7 +570,6 @@ class Evaluator:
         group_by_cols = df._attrs.get('group_by_columns', [])
 
         if not group_by_cols:
-            # Agrégation globale
             result_dict = {}
             for agg_item in aggregations:
                 name = agg_item.get("name")
@@ -584,8 +583,6 @@ class Evaluator:
                     result_dict[name] = value
 
             return SimpleDataFrame({k: [v] for k, v in result_dict.items()})
-
-        # Agrégation par groupe
         groups = {}
 
         for i in range(len(df)):
@@ -685,7 +682,6 @@ class Evaluator:
         method = params.get("method")
         columns = params.get("columns")
 
-        # Convertir la méthode en minuscules si c'est une chaîne
         if method and isinstance(method, str):
             method = method.lower()
 
@@ -797,7 +793,6 @@ class Evaluator:
             elif op_type == "label_encode":
                 result_df = self.apply_label_encode(result_df, operation)
 
-        # Sauvegarder le résultat
         alias = f"{target}_cleaned"
         self.transformed_tables[alias] = result_df.copy()
         self.current_tables[alias] = result_df.copy()
@@ -881,7 +876,6 @@ class Evaluator:
                 if isinstance(arg, dict) and arg.get("type") == "column":
                     col_name = arg.get("value")
                     if col_name in df.columns:
-                        # Filtrer les None pour les calculs statistiques
                         col_data = [x for x in df[col_name] if x is not None]
                         data_args.append(col_data)
                     else:
@@ -1186,8 +1180,6 @@ class Evaluator:
         options = command.get("options", {})
 
         self.add_output("info", f"Génération du graphique {chart_type} à partir de '{target}'...", self.current_line)
-
-        # Récupérer le DataFrame
         df = None
         if target in self.transformed_tables:
             df = self.transformed_tables[target]

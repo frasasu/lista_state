@@ -394,6 +394,7 @@ class Lexer:
         self.line = 1
         self.col = 1
         self.tokens = []
+        self._lib_engine = lib_engine
 
     def tokenise(self):
         while self.pos < len(self.input):
@@ -405,32 +406,61 @@ class Lexer:
                 if match:
                     value = match.group(0)
 
+                    # Sauter les espaces, commentaires et newlines
                     if token_type in ["NEWLINE", "WHITESPACE", "SKIP_COMMENT", "SKIP_BLOCK_COMMENT"]:
                         self._update_position(value)
                         matched = True
                         break
-                    else:
-                        self.tokens.append({
-                            "type": token_type,
-                            "value": value,
-                            "line": self.line,
-                            "col": self.col
-                        })
-                        self._update_position(value)
-                        matched = True
-                        break
+                    # Détection des commandes et fonctions de librairie pour IDENTIFIER
+                    if token_type == 'IDENTIFIER':
+                        if self._lib_engine.is_lib_keyword(value):
+                            token_type = 'LIB_COMMAND'                        
+                        elif self._lib_engine.is_lib_function(value):
+                            token_type = 'LIB_FUNCTION'
+
+                    self.tokens.append({
+                        "type": token_type,
+                        "value": value,
+                        "line": self.line,
+                        "col": self.col
+                    })
+                    self._update_position(value)
+                    matched = True
+                    break
             if not matched:
                 raise Exception(
                     f"Lexing error at line:{self.line}, col:{self.col} "
                     f"unexpected character: '{self.input[self.pos]}'"
                 )
         return self.tokens
-
+    
     def _update_position(self, value):
-        lines = value.count('\n')
-        if lines > 0:
-            self.line += lines
-            self.col = len(value) - value.rfind('\n') - 1
-        else:
-            self.col += len(value)
-        self.pos += len(value)
+            lines = value.count('\n')
+            if lines > 0:
+                self.line += lines
+                self.col = len(value) - value.rfind('\n') - 1
+            else:
+                self.col += len(value)
+            self.pos += len(value)
+     # Méthode utilitaire pour vérifier si un mot est une commande de librairie
+    def is_lib_command(self, word):
+        """Vérifie si le mot est une commande de librairie enregistrée."""
+        return self._lib_engine.is_lib_keyword(word)
+
+    #Méthode pour vérifier si un mot est une fonction de librairie
+    def is_lib_function(self, word):
+        """Vérifie si le mot est une fonction de librairie enregistrée."""
+        return self._lib_engine.is_lib_function(word)
+
+    # Méthode pour obtenir la liste de toutes les commandes de librairie
+    def get_lib_commands(self):
+        """Retourne la liste de toutes les commandes de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['commands']
+
+    # Méthode pour obtenir la liste de toutes les fonctions de librairie
+    def get_lib_functions(self):
+        """Retourne la liste de toutes les fonctions de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['functions']
+
+
+    
