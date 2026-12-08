@@ -1776,3 +1776,47 @@ function createSummarySection(results) {
     }
     return section;
 }
+
+function createSVGSection(svgs) {
+    const section = document.createElement("div");
+    section.className = "results-section svg-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '📈 Graphiques';
+    section.appendChild(title);
+
+    svgs.forEach((svg, index) => {
+        const card = document.createElement("div");
+        card.className = "svg-card";
+        card.dataset.index = index;
+
+        const header = document.createElement("div");
+        header.className = "svg-header";
+        header.innerHTML = `<span class="svg-title">${svg.content?.title || 'Graphique'}</span>`;
+        card.appendChild(header);
+
+        const controls = document.createElement("div");
+        controls.className = "svg-controls";
+
+        const dlBtn = document.createElement("button");
+        dlBtn.innerHTML = '💾 Télécharger';
+        dlBtn.title = "Télécharger en PNG";
+        dlBtn.onclick = (e) => { e.stopPropagation(); downloadSVGAsPNG(container, svg.content?.title); };
+
+        const fsBtn = document.createElement("button");
+        fsBtn.innerHTML = '🖥️ Plein écran';
+        fsBtn.onclick = (e) => { e.stopPropagation(); toggleFullscreen(container); };
+
+        controls.appendChild(dlBtn);
+        controls.appendChild(fsBtn);
+        card.appendChild(controls);
+
+        const container = document.createElement("div");
+        container.className = "svg-container";
+        container.innerHTML = svg.content?.content || '';
+        card.appendChild(container);
+
+        section.appendChild(card);
+    });
+    return section;
+}
