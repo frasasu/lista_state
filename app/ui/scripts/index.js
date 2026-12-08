@@ -424,51 +424,81 @@ class DataTableManager {
         this.displayTable(me.innerText);
         this.highlightCurrentTable();
     }
-    
+    OpenModalTableUtils(me) {
+        this.SaveCurrentTable();
+        this.displayTable(me ? .innerText);
+        const modal = document.getElementById("modal_table_utils");
+        modal.style.display = "flex";
 
+        const title_modal = document.querySelector(".modal_table_utils .modal-content .title");
+        const name_ = me ? .innerText || "Table inconnue";
+        title_modal.innerHTML = `<h2>Table: ${name_}</h2>`;
 
+        this.currentNameTable = name_ !== "Table inconnue" ? name_ : this.currentNameTable;
+        this.highlightCurrentTable();
 
+        if (name_ === "Table inconnue") {
+            modal.style.display = "none";
+            return;
+        }
 
+        const table = document.getElementById("grid-table-columns-variables");
+        table.innerHTML = "";
 
+        const columns = Object.keys(this.core.payload.tables[this.currentNameTable])
+        const nbColumns = columns.length
 
+        for (let i = 0; i < nbColumns + 1; i++) {
+            const div_var = document.createElement("div");
+            div_var.className = i === 0 ? "div_var header" : "div_var";
+            div_var.textContent = i === 0 ? "Code's variable" : `var ${i}`;
+            table.appendChild(div_var);
+        }
 
+        for (let i = 0; i < nbColumns + 1; i++) {
+            const div_var = document.createElement("div");
+            div_var.className = i === 0 ? "div_var header" : "div_var";
+            div_var.textContent = i === 0 ? "Name's variable" : columns[i - 1];
+            div_var.contentEditable = i === 0 ? "false" : "true";
+            table.appendChild(div_var);
+        }
 
+        table.style.display = "grid";
+        table.style.gridTemplateColumns = `repeat(${nbColumns + 1}, 300px)`;
+    }
 
+    OpenModalAddRow() {
+        if (!this.currentNameTable || !this.core.payload.tables[this.currentNameTable]) {
+            alert("Aucune table sélectionnée !");
+            return;
+        }
 
+        document.querySelector(".modal_add_row").style.display = "flex";
+        const div_editable = document.querySelector(".modal_add_row .modal-content .div_editable");
 
+        div_editable.innerHTML = "";
+
+        const columns = Object.keys(this.core.payload.tables[this.currentNameTable]);
+        const nbColumns = columns.length;
+
+        div_editable.style.display = "grid";
+        div_editable.style.gridTemplateColumns = `repeat(${nbColumns}, 200px)`;
+        div_editable.style.gap = "5px";
+
+        for (let i = 0; i < nbColumns; i++) {
+            const header = document.createElement("div");
+            header.className = "add_row header";
+            header.textContent = columns[i];
+            div_editable.appendChild(header);
+        }
+
+        for (let i = 0; i < nbColumns; i++) {
+            const cell = document.createElement("div");
+            cell.className = "add_row value";
+            cell.contentEditable = "true";
+            cell.textContent = ""; // Vide par défaut = chaîne vide intentionnelle
+            div_editable.appendChild(cell);
+        }
+    }
 
 }
-const dataManager = new DataTableManager();
-dataManager.init();
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;);
-dataManager.init();
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
-dataManager.setupEventListeners();
-
-window.dataManager = dataManager;
-window.settingsManager = settingsManager;
-window.settingsManager = settingsManager;
