@@ -210,6 +210,12 @@ class AnalysisManager {
 
         return highlightedLines.join('\n');
     }
+    _tokenizeAndHighlightLine(line) {
+        if (!line || !line.trim()) return this._escapeHtml(line);
+
+        const tokens = this._tokenizeLine(line);
+        return tokens.map(t => this._renderToken(t)).join('');
+    }
 
 
 
