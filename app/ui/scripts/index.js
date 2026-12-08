@@ -688,5 +688,8 @@ class DataTableManager {
             }
         });
     }
+    OpenModalAddColumn() {
+        document.getElementById("modal_add_column").style.display = "flex";
+    }
 
 }
