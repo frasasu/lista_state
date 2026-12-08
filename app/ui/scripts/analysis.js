@@ -512,6 +512,10 @@ class AnalysisManager {
             }
         });
     }
+    _hideSuggestions() {
+        const el = document.getElementById('dslSuggestions');
+        if (el) el.remove();
+    }
 
 
 
