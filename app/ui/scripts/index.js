@@ -694,6 +694,60 @@ class DataTableManager {
     OpenModalDeleteColumn() {
         document.getElementById("modal_delete_column").style.display = "flex";
     }
+    SaveChanges() {
+        if (!this.currentNameTable || !this.core.payload.tables[this.currentNameTable]) {
+            alert("Aucune table sélectionnée !");
+            return;
+        }
+
+        const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
+        const divValues = document.querySelectorAll("#grid-table-columns-variables [contenteditable='true']");
+        const columnsNames = Array.from(divValues)
+            .map(div => div.textContent.trim())
+            .filter(name => name && name !== "#");
+
+        if (columnsNames.length === 0) {
+            alert("Aucun nom de colonne valide !");
+            return;
+        }
+
+        for (let name of columnsNames) {
+            changedDatas[name] = [];
+        }
+
+        // Récupérer les cellules éditables du tableau principal (en ignorant la colonne de numérotation)
+        const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
+
+        const nbColumns = columnsNames.length;
+
+        if (editableCells.length % nbColumns !== 0) {
+            console.error("Nombre de cellules incohérent:", editableCells.length, "colonnes:", nbColumns);
+            alert("Erreur de structure du tableau!");
+            return;
+        }
+
+        const nbRows = editableCells.length / nbColumns;
+
+        for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
+            for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
+                const cellIndex = rowIndex * nbColumns + colIndex;
+                const cellText = editableCells[cellIndex] ? .textContent;
+
+                // Utiliser parseCellValue pour interpréter l'affichage
+                const cellValue = this.parseCellValue(cellText);
+                changedDatas[columnsNames[colIndex]].push(cellValue);
+            }
+        }
+
+        this.core.payload.tables[this.currentNameTable] = changedDatas;
+        this.displayTable(this.currentNameTable);
+
+        pywebview.api.save_as(this.datas);
+        document.getElementById("modal_table_utils").style.display = "none";
+        console.log("Changements sauvegardés avec succès !", changedDatas);
+    }
 
 
 }
