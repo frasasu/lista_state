@@ -2110,3 +2110,8 @@ function createCopyButton(getTarget, label = '📋 Copier') {
     };
     return btn;
 }
+
+function addSectionCopyButton(titleEl, contentGetter) {
+    titleEl.classList.add('section-title-with-copy');
+    titleEl.appendChild(createCopyButton(contentGetter, '📋 Copier'));
+}
