@@ -2064,3 +2064,35 @@ function inlineComputedStyles(source, clone) {
         if (clone.children[i]) inlineComputedStyles(source.children[i], clone.children[i]);
     }
 }
+
+async function copyElementToClipboard(element, btn) {
+    if (!element) return;
+    try {
+        const clone = element.cloneNode(true);
+        clone.querySelectorAll('.no-copy').forEach(el => el.remove());
+        inlineComputedStyles(element, clone);
+        const htmlContent = `<div style="font-family:Arial,sans-serif;font-size:13px;">${clone.outerHTML}</div>`;
+        const textContent = element.innerText;
+
+        if (navigator.clipboard && window.ClipboardItem) {
+            await navigator.clipboard.write([new ClipboardItem({
+                'text/html':  new Blob([htmlContent],  { type: 'text/html' }),
+                'text/plain': new Blob([textContent], { type: 'text/plain' })
+            })]);
+        } else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(textContent);
+        } else {
+            throw new Error('Presse-papiers non disponible');
+        }
+
+        if (btn) {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ Copié !';
+            btn.disabled = true;
+            setTimeout(() => { btn.innerHTML = orig; btn.disabled = false; }, 2000);
+        }
+    } catch (err) {
+        console.error("Erreur copie:", err);
+        alert("Erreur lors de la copie dans le presse-papiers");
+    }
+}
