@@ -882,6 +882,62 @@ class DataTableManager {
         document.getElementById("modal-add-table").style.display = "none";
     }
 
+    async DeleteTable() {
+        if (!this.core.sessionName) {
+            alert("Aucune session sélectionnée !");
+            return;
+        }
+
+        const tableNameInput = document.getElementById("name_table_to_delete");
+        const tableName = tableNameInput ? .value.trim();
+
+        if (!tableName) {
+            alert("Veuillez entrer un nom de table !");
+            return;
+        }
+
+        if (!this.core.payload.tables || !this.core.payload.tables[tableName]) {
+            alert(`La table "${tableName}" n'existe pas !`);
+            return;
+        }
+
+        const confirmDelete = confirm(`Êtes-vous sûr de vouloir supprimer la table "${tableName}" ?\nCette action est irréversible !`);
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        try {
+            delete this.core.payload.tables[tableName];
+            await this.core.save();
+
+            this.displayListTable();
+
+            const remainingTables = Object.keys(this.core.payload.tables);
+            if (remainingTables.length > 0) {
+                this.currentNameTable = remainingTables[0];
+                this.displayTable(this.currentNameTable);
+            } else {
+                this.currentNameTable = NaN;
+                this.grid_table.innerHTML = '<div class="empty-state">Aucune table disponible</div>';
+            }
+            this.highlightCurrentTable();
+
+            tableNameInput.value = "";
+            document.getElementById("modal-delete-table").style.display = "none";
+
+            const modalUtils = document.getElementById("modal_table_utils");
+            if (modalUtils && modalUtils.style.display === "flex") {
+                modalUtils.style.display = "none";
+            }
+
+            alert(`Table "${tableName}" supprimée avec succès !`);
+
+        } catch (error) {
+            alert("Une erreur est survenue lors de la suppression de la table.");
+        }
+    }
+
 
 
 
