@@ -843,6 +843,21 @@ class AnalysisManager {
         displayEvaluatorResults(results, settings, this.resultContent);
         this.hasResults = true;
     }
+    displayResultsInAnalysis(results, settings) {
+        const rightPanel = document.querySelector(".analysis .right");
+        if (!rightPanel) return;
+        rightPanel.innerHTML = "";
+
+        if (!results || results.length === 0) {
+            rightPanel.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+            return;
+        }
+
+        const container = document.createElement("div");
+        container.className = "evaluator-results";
+        this.buildResultSections(container, this.groupResults(results));
+        rightPanel.appendChild(container);
+    }
 
 
 
