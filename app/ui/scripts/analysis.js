@@ -91,6 +91,14 @@ class AnalysisManager {
         this._overlay.scrollTop = this.editor.scrollTop;
         this._overlay.scrollLeft = this.editor.scrollLeft;
     }
+    _escapeHtml(text) {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
 
 
 
