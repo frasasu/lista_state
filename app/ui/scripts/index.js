@@ -691,5 +691,9 @@ class DataTableManager {
     OpenModalAddColumn() {
         document.getElementById("modal_add_column").style.display = "flex";
     }
+    OpenModalDeleteColumn() {
+        document.getElementById("modal_delete_column").style.display = "flex";
+    }
+
 
 }
