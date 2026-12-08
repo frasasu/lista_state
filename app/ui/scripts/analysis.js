@@ -19,28 +19,51 @@ class AnalysisManager {
         this._scrollBound = null;
     }
     Init() {
-        setTimeout(async() => {
-            await this.core.syncResults();
+            setTimeout(async() => {
+                await this.core.syncResults();
 
-            if (this.core.payload.analysis) {
-                this.displayListAnalysis();
-                this.populateResultSelect();
-            }
+                if (this.core.payload.analysis) {
+                    this.displayListAnalysis();
+                    this.populateResultSelect();
+                }
 
-            const first_analysis = Object.keys(this.core.payload.analysis)[0];
-            if (first_analysis) {
-                this.displayAnalysis(first_analysis);
-                this.currentAnalysisName = first_analysis;
-                this.displayListAnalysis();
-                this.populateResultSelect();
-                this.showStoredResults(first_analysis);
-            }
+                const first_analysis = Object.keys(this.core.payload.analysis)[0];
+                if (first_analysis) {
+                    this.displayAnalysis(first_analysis);
+                    this.currentAnalysisName = first_analysis;
+                    this.displayListAnalysis();
+                    this.populateResultSelect();
+                    this.showStoredResults(first_analysis);
+                }
 
-            this.loadSuggestions();
-            this._setupOverlay();
-            this._refreshHighlight();
-            this._syncEditorStyles();
-        }, 300);
+                this.loadSuggestions();
+                this._setupOverlay();
+                this._refreshHighlight();
+                this._syncEditorStyles();
+            }, 300);
+        }
+        // ============================================================
+        // OVERLAY MIRROR — SYNTAX HIGHLIGHTING
+        // ============================================================
+
+    _setupOverlay() {
+        const wrapper = document.querySelector('.editor-wrapper');
+        if (!wrapper || this._overlay) return;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'dsl-highlight-overlay';
+        wrapper.appendChild(overlay);
+        this._overlay = overlay;
+
+        this._syncEditorStyles();
+
+        this._scrollBound = () => {
+            overlay.scrollTop = this.editor.scrollTop;
+            overlay.scrollLeft = this.editor.scrollLeft;
+        };
+        this.editor.addEventListener('scroll', this._scrollBound);
+        this._scrollBound();
     }
+
 
 }
