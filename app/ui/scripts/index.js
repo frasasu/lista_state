@@ -372,10 +372,62 @@ class DataTableManager {
 
 
 
+
 }
 const dataManager = new DataTableManager();
 dataManager.init();
 dataManager.setupEventListeners();
 
 window.dataManager = dataManager;
+window.settingsManager = settingsManager;
+ame_session.name;
+this.core.payload = name_session.data;
+
+settingsManager.init();
+
+const session_tile = document.querySelectorAll(".session-tile-data");
+session_tile.forEach(tile => {
+    tile.innerHTML = `<div>Session - ${this.core.sessionName}</div>`;
+});
+
+const first_table = Object.keys(this.core.payload.tables)[0];
+if (first_table) {
+    this.currentNameTable = first_table;
+    this.displayTable(first_table);
+} else {
+    this.grid_table.innerHTML = '<div class="empty-state">Aucune table dans cette session</div>';
+}
+this.displayListTable();
+
+if (window.analysisManager) {
+    window.analysisManager.displayListAnalysis();
+    const firstAnalysis = Object.keys(this.core.payload.analysis)[0];
+    if (firstAnalysis) {
+        window.analysisManager.currentAnalysisName = firstAnalysis;
+        window.analysisManager.displayAnalysis(firstAnalysis);
+    } else {
+        window.analysisManager.editor.value = "";
+        window.analysisManager.updateLineNumbers();
+    }
+
+    // Synchroniser et afficher les résultats
+    await this.core.syncResults();
+    this.showResultTabAfterLoad();
+}
+}
+} catch (error) {
+    alert("Une erreur est survenue lors du chargement de la session.");
+}
+}
+
+
+
+
+}
+const dataManager = new DataTableManager();
+dataManager.init();
+dataManager.setupEventListeners();
+
+window.dataManager = dataManager;
+window.settingsManager = settingsManager;
 window.settingsManager = settingsManager;
