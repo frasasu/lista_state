@@ -1427,3 +1427,44 @@ function createErrorSection(errors) {
     });
     return section;
 }
+
+function createAnalysisSection(analyses) {
+    const section = document.createElement("div");
+    section.className = "results-section analysis-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '📈 Analyses';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    analyses.forEach(analysis => {
+        const card = document.createElement("div");
+        card.className = "analysis-card";
+        const header = document.createElement("div");
+        header.className = "analysis-header";
+        header.innerHTML = `<span class="analysis-name">${analysis.content.name || 'Analyse'}</span><span class="analysis-target">cible: ${analysis.content.target || '?'}</span>`;
+        card.appendChild(header);
+
+        if (analysis.content.results) {
+            const grid = document.createElement("div");
+            grid.className = "analysis-results-grid";
+            Object.entries(analysis.content.results).forEach(([k, v]) => {
+                const item = document.createElement("div");
+                item.className = "analysis-result-item";
+                let fv = typeof v === 'number' ? v.toFixed(4) : v == null ? "NULL" : typeof v === 'boolean' ? (v ? "Vrai" : "Faux") : typeof v === 'object' ? JSON.stringify(v) : v;
+                item.innerHTML = `<span class="result-key">${k}:</span><span class="result-value">${fv}</span>`;
+                grid.appendChild(item);
+            });
+            card.appendChild(grid);
+        }
+
+        if (analysis.content.options && Object.keys(analysis.content.options).length > 0) {
+            const opt = document.createElement("div");
+            opt.className = "analysis-options";
+            opt.innerHTML = `<span>Options: ${JSON.stringify(analysis.content.options)}</span>`;
+            card.appendChild(opt);
+        }
+        section.appendChild(card);
+    });
+    return section;
+}
