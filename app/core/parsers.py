@@ -179,7 +179,22 @@ class Parser:
         else:
             self.error(f"Valeur attendue, trouvé {tok['type']}", tok)
 
-    
+# Nouvelle commande USE pour version dictionnaire
+
+    def parse_use(self) -> dict:
+            """
+            use_stmt ::= USE IDENTIFIER
+
+            Returns:
+                Dict avec type='use'
+            """
+            use_tok = self.consume('USE')  # consomme 'Use'
+            name_tok = self.consume('IDENTIFIER')  # consomme 'test_lib'
+            return create_use_statement(
+                lib_name=name_tok["value"],
+                line=use_tok["line"]
+            )
+
     
 
 
