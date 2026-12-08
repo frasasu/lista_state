@@ -1820,3 +1820,225 @@ function createSVGSection(svgs) {
     });
     return section;
 }
+
+// ============================================================
+// CREATE STATS SECTION - VERSION AMÉLIORÉE
+// ============================================================
+
+function createStatsSection(stats) {
+    const section = document.createElement("div");
+    section.className = "results-section stats-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '📊 Statistiques avancées';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    const grid = document.createElement("div");
+    grid.className = "stats-grid";
+
+    stats.forEach(stat => {
+        const card = document.createElement("div");
+        card.className = "stats-card";
+        
+        const header = document.createElement("div");
+        header.className = "stats-header";
+        
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "stats-name";
+        nameSpan.textContent = stat.content?.name || 'Analyse statistique';
+        
+        const targetSpan = document.createElement("span");
+        targetSpan.className = "stats-target";
+        targetSpan.textContent = `cible: ${stat.content?.target || '?'}`;
+        
+        header.appendChild(nameSpan);
+        header.appendChild(targetSpan);
+        card.appendChild(header);
+
+        const body = document.createElement("div");
+        body.className = "stats-body";
+
+        if (stat.content?.results) {
+            const resultsGrid = document.createElement("div");
+            resultsGrid.className = "stats-results-grid";
+            
+            const entries = Object.entries(stat.content.results);
+            
+            // Grouper les résultats par type
+            const simpleValues = [];
+            const pValues = [];
+            const confidenceIntervals = [];
+            const complexValues = [];
+            
+            entries.forEach(([k, v]) => {
+                const keyLower = k.toLowerCase();
+                if (keyLower.includes('pvalue') || keyLower.includes('p_value') || keyLower.includes('p-val') || keyLower.includes('pvalue_')) {
+                    pValues.push([k, v]);
+                } else if (keyLower.includes('ci') || keyLower.includes('interval') || keyLower.includes('conf_int') || keyLower.includes('confidence')) {
+                    confidenceIntervals.push([k, v]);
+                } else if (typeof v === 'object' && v !== null) {
+                    complexValues.push([k, v]);
+                } else {
+                    simpleValues.push([k, v]);
+                }
+            });
+            
+            // Valeurs simples
+            simpleValues.forEach(([k, v]) => {
+                const item = document.createElement("div");
+                item.className = "stats-result-item";
+                
+                const keySpan = document.createElement("span");
+                keySpan.className = "result-key";
+                keySpan.textContent = k.replace(/_/g, ' ');
+                
+                const valueSpan = document.createElement("span");
+                valueSpan.className = "result-value";
+                
+                if (typeof v === 'number') {
+                    valueSpan.textContent = Number.isInteger(v) ? v : v.toFixed(6);
+                    valueSpan.classList.add("number-value");
+                } else if (v === null || v === undefined) {
+                    valueSpan.textContent = "NULL";
+                    valueSpan.classList.add("null-value");
+                } else if (typeof v === 'boolean') {
+                    valueSpan.textContent = v ? "✅ Vrai" : "❌ Faux";
+                    valueSpan.classList.add("boolean-value");
+                } else {
+                    valueSpan.textContent = String(v);
+                }
+                
+                item.appendChild(keySpan);
+                item.appendChild(valueSpan);
+                resultsGrid.appendChild(item);
+            });
+            
+            // P-values avec mise en évidence
+            if (pValues.length > 0) {
+                pValues.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item p-value";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
+                    
+                    if (typeof v === 'number') {
+                        const val = Number.isInteger(v) ? v : v.toFixed(6);
+                        valueSpan.textContent = val;
+                        valueSpan.classList.add("number-value");
+                        
+                        if (v < 0.05) {
+                            valueSpan.style.color = '#48bb78';
+                            valueSpan.style.fontWeight = 'bold';
+                        } else if (v < 0.1) {
+                            valueSpan.style.color = '#ed8936';
+                            valueSpan.style.fontWeight = 'bold';
+                        } else {
+                            valueSpan.style.color = '#f56565';
+                        }
+                    } else {
+                        valueSpan.textContent = String(v);
+                    }
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
+            // Intervalles de confiance
+            if (confidenceIntervals.length > 0) {
+                confidenceIntervals.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item confidence-interval";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
+                    
+                    if (Array.isArray(v) && v.length === 2) {
+                        const lower = typeof v[0] === 'number' ? v[0].toFixed(4) : v[0];
+                        const upper = typeof v[1] === 'number' ? v[1].toFixed(4) : v[1];
+                        valueSpan.textContent = `[${lower}, ${upper}]`;
+                        valueSpan.style.color = '#4299e1';
+                        valueSpan.style.fontWeight = 'bold';
+                    } else if (typeof v === 'object' && v !== null) {
+                        valueSpan.innerHTML = formatComplexResult(v);
+                    } else {
+                        valueSpan.textContent = String(v);
+                    }
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
+            // Valeurs complexes
+            if (complexValues.length > 0) {
+                complexValues.forEach(([k, v]) => {
+                    const item = document.createElement("div");
+                    item.className = "stats-result-item complex";
+                    
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "result-key";
+                    keySpan.textContent = k.replace(/_/g, ' ');
+                    
+                    const valueSpan = document.createElement("span");
+                    valueSpan.className = "result-value";
+                    valueSpan.innerHTML = formatComplexResult(v);
+                    
+                    item.appendChild(keySpan);
+                    item.appendChild(valueSpan);
+                    resultsGrid.appendChild(item);
+                });
+            }
+            
+            body.appendChild(resultsGrid);
+        }
+
+        // Métriques supplémentaires
+        if (stat.content?.metrics) {
+            const metricsDiv = document.createElement("div");
+            metricsDiv.className = "stats-metrics";
+            
+            Object.entries(stat.content.metrics).forEach(([k, v]) => {
+                const metric = document.createElement("span");
+                metric.className = "stats-metric";
+                
+                const label = document.createElement("span");
+                label.textContent = k + ': ';
+                
+                const value = document.createElement("span");
+                value.className = "metric-value";
+                value.textContent = typeof v === 'number' ? v.toFixed(4) : String(v);
+                
+                if (typeof v === 'number') {
+                    if (v > 0.8) value.classList.add('high');
+                    else if (v > 0.5) value.classList.add('medium');
+                    else value.classList.add('low');
+                }
+                
+                metric.appendChild(label);
+                metric.appendChild(value);
+                metricsDiv.appendChild(metric);
+            });
+            
+            body.appendChild(metricsDiv);
+        }
+
+        card.appendChild(body);
+        grid.appendChild(card);
+    });
+
+    section.appendChild(grid);
+    return section;
+}
