@@ -749,5 +749,56 @@ class DataTableManager {
         console.log("Changements sauvegardés avec succès !", changedDatas);
     }
 
+    async SaveCurrentTable() {
+        if (!this.currentNameTable) {
+            alert("Aucune table sélectionnée !");
+            return;
+        }
+
+        const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
+        const divValues = document.querySelectorAll(".data-table .grid-table table th");
+        const columnsNames = Array.from(divValues)
+            .map(div => div.textContent.trim())
+            .filter(name => name && name !== "#"); // Ignorer la colonne de numérotation
+
+        if (columnsNames.length === 0) {
+            alert("Aucun nom de colonne valide !");
+            return;
+        }
+
+        for (let name of columnsNames) {
+            changedDatas[name] = [];
+        }
+
+        // Récupérer les cellules éditables (les cellules de données, pas la numérotation)
+        const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
+
+        const nbColumns = columnsNames.length;
+
+        if (editableCells.length % nbColumns !== 0) {
+            console.error("Nombre de cellules incohérent:", editableCells.length, "colonnes:", nbColumns);
+            alert("Erreur de structure du tableau!");
+            return;
+        }
+
+        const nbRows = editableCells.length / nbColumns;
+
+        for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
+            for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
+                const cellIndex = rowIndex * nbColumns + colIndex;
+                const cellText = editableCells[cellIndex] ? .textContent;
+
+                // Utiliser parseCellValue pour interpréter l'affichage
+                const cellValue = this.parseCellValue(cellText);
+                changedDatas[columnsNames[colIndex]].push(cellValue);
+            }
+        }
+
+        this.core.payload.tables[this.currentNameTable] = changedDatas;
+        await this.core.save();
+    }
+
 
 }
