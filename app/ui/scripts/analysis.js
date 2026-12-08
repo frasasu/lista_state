@@ -216,6 +216,62 @@ class AnalysisManager {
         const tokens = this._tokenizeLine(line);
         return tokens.map(t => this._renderToken(t)).join('');
     }
+    _tokenizeLine(line) {
+        const tokens = [];
+        let i = 0;
+        const len = line.length;
+
+        while (i < len) {
+            if (line[i] === '"') {
+                let j = i + 1;
+                while (j < len && line[j] !== '"') j++;
+                tokens.push({ type: 'string', value: line.slice(i, j + 1) });
+                i = j + 1;
+                continue;
+            }
+            if (line[i] === "'") {
+                let j = i + 1;
+                while (j < len && line[j] !== "'") j++;
+                tokens.push({ type: 'string', value: line.slice(i, j + 1) });
+                i = j + 1;
+                continue;
+            }
+            if (/\d/.test(line[i]) || (line[i] === '.' && i + 1 < len && /\d/.test(line[i + 1]))) {
+                let j = i;
+                while (j < len && /[\d.]/.test(line[j])) j++;
+                tokens.push({ type: 'number', value: line.slice(i, j) });
+                i = j;
+                continue;
+            }
+            if (/[a-zA-Z_]/.test(line[i])) {
+                let j = i;
+                while (j < len && /[a-zA-Z0-9_]/.test(line[j])) j++;
+                const word = line.slice(i, j);
+                tokens.push({ type: this._classifyWord(word, line, j), value: word });
+                i = j;
+                continue;
+            }
+            const twoChar = line.slice(i, i + 2);
+            if (['==', '!=', '>=', '<='].includes(twoChar)) {
+                tokens.push({ type: 'operator', value: twoChar });
+                i += 2;
+                continue;
+            }
+            if ('[](){}'.includes(line[i])) {
+                tokens.push({ type: 'bracket', value: line[i] });
+                i++;
+                continue;
+            }
+            if ('<>='.includes(line[i])) {
+                tokens.push({ type: 'operator', value: line[i] });
+                i++;
+                continue;
+            }
+            tokens.push({ type: 'plain', value: line[i] });
+            i++;
+        }
+        return tokens;
+    }
 
 
 
