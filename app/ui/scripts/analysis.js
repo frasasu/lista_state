@@ -948,6 +948,12 @@ class AnalysisManager {
             this.list_analysis.appendChild(div);
         }
     }
+    highlightCurrentAnalysis() {
+        if (!this.list_analysis) return;
+        this.list_analysis.querySelectorAll(".div div").forEach(item => {
+            item.classList.toggle("active", item.textContent === this.currentAnalysisName);
+        });
+    }
 
 
 }
