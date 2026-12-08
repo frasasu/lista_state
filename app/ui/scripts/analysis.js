@@ -554,6 +554,14 @@ class AnalysisManager {
             this._syncEditorStyles();
         }, 30);
     }
+    shwowAnalysis(me) {
+        this.saveCurrentAnalysis();
+        this.currentAnalysisName = me.innerText;
+        this.displayAnalysis(me.innerText);
+        this.highlightCurrentAnalysis();
+        this.populateResultSelect();
+        this.showStoredResults(me.innerText);
+    }
 
 
 
