@@ -1139,4 +1139,64 @@ function formatComplexResult(obj) {
     }
     html += '</div>';
     return html;
+}function formatSimpleValue(value) {
+    if (value === null || value === undefined) {
+        return '<span class="null-value">NULL</span>';
+    }
+    if (typeof value === 'number') {
+        if (Number.isInteger(value)) {
+            return `<span class="number-value">${value}</span>`;
+        }
+        return `<span class="number-value">${value.toFixed(6)}</span>`;
+    }
+    if (typeof value === 'boolean') {
+        return `<span class="boolean-value ${value ? 'true' : 'false'}">${value ? '✅ Vrai' : '❌ Faux'}</span>`;
+    }
+    if (typeof value === 'string') {
+        const display = value.length > 100 ? value.slice(0, 100) + '…' : value;
+        return `<span class="string-value" title="${escapeHtml(value)}">"${escapeHtml(display)}"</span>`;
+    }
+    return escapeHtml(String(value));
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function createDataframePreview(df) {
+    if (!df.preview || df.preview.length === 0) return '';
+    
+    let html = '<div class="dataframe-preview"><table class="dataframe-table"><thead><tr>';
+    html += '<th class="row-header">#</th>';
+    if (df.columns) {
+        df.columns.forEach(col => {
+            html += `<th>${escapeHtml(col)}</th>`;
+        });
+    }
+    html += '</tr></thead><tbody>';
+    
+    df.preview.forEach((row, idx) => {
+        html += `<tr>`;
+        html += `<td class="row-index">${idx + 1}</td>`;
+        if (df.columns) {
+            df.columns.forEach(col => {
+                const val = row[col];
+                html += `<td>${formatSimpleValue(val)}</td>`;
+            });
+        }
+        html += `</tr>`;
+    });
+    
+    html += '</tbody></table>';
+    if (df.shape && df.shape[0] > df.preview.length) {
+        html += `<div class="dataframe-more">... et ${df.shape[0] - df.preview.length} lignes supplémentaires</div>`;
+    }
+    html += '</div>';
+    return html;
 }
