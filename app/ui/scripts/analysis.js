@@ -907,6 +907,16 @@ class AnalysisManager {
             container.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
         }
     }
+    showStoredResults(name) {
+        const results = this.core.getResults(name);
+        if (results && results.length > 0) {
+            this.showResultsInResultTab(results, this.core.getSettings());
+            this.hasResults = true;
+        } else {
+            this.resultContent.innerHTML = '<div class="no-results">Aucun résultat pour cette analyse</div>';
+            this.hasResults = false;
+        }
+    }
 
 
 }
