@@ -938,6 +938,30 @@ class DataTableManager {
         }
     }
 
+    async ImportTable() {
+        const imports_table = await pywebview.api.import_table();
+
+        if (imports_table && imports_table.length === 2) {
+            this.core.payload.tables[imports_table[0]] = imports_table[1];
+
+            await this.core.save();
+            const name_table = imports_table[0];
+            this.currentNameTable = name_table;
+            this.displayTable(name_table);
+            this.displayListTable();
+
+            if (window.analysisManager) {
+                window.analysisManager.displayListAnalysis();
+                const firstAnalysis = Object.keys(this.core.payload.analysis)[0];
+                if (firstAnalysis) window.analysisManager.displayAnalysis(firstAnalysis);
+            }
+
+            document.getElementById("modal-add-table").style.display = "none";
+        } else {
+            alert("Erreur d'import de la table.");
+        }
+    }
+
 
 
 
