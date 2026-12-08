@@ -936,6 +936,18 @@ class AnalysisManager {
             </div>
         `;
     }
+    displayListAnalysis() {
+        const names = Object.keys(this.core.payload.analysis);
+        this.list_analysis.innerHTML = "";
+        for (const name of names) {
+            const div = document.createElement("div");
+            div.className = "div";
+            div.innerHTML = `<div class="${name === this.currentAnalysisName ? 'active' : ''}"
+                onclick="analysisManager.shwowAnalysis(this)"
+                ondblclick="analysisManager.deleteAnalysis(this.innerText)">${name}</div>`;
+            this.list_analysis.appendChild(div);
+        }
+    }
 
 
 }
