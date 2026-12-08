@@ -442,6 +442,7 @@ class Lexer:
             else:
                 self.col += len(value)
             self.pos += len(value)
+            
      # Méthode utilitaire pour vérifier si un mot est une commande de librairie
     def is_lib_command(self, word):
         """Vérifie si le mot est une commande de librairie enregistrée."""
