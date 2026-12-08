@@ -1490,3 +1490,110 @@ function createInfoSection(messages) {
     });
     return section;
 }
+
+function createDescribeSection(results) {
+    const section = document.createElement("div");
+    section.className = "results-section describe-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = `📊 Statistiques descriptives - ${results.target || 'Table'}`;
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    const data   = results.results || {};
+    const format = results.format  || 'table';
+
+    if (Object.keys(data).length === 0) {
+        const em = document.createElement("div");
+        em.className = "empty-message";
+        em.textContent = "Aucune colonne numérique trouvée";
+        section.appendChild(em);
+        return section;
+    }
+
+    const metrics = [
+        { key: 'count', label: 'Count' }, { key: 'mean', label: 'Mean' },
+        { key: 'std',   label: 'Std Dev' }, { key: 'min', label: 'Min' },
+        { key: '25%',   label: '25%' }, { key: '50%', label: '50% (Median)' },
+        { key: '75%',   label: '75%' }, { key: 'max', label: 'Max' },
+        { key: 'skew',  label: 'Skewness' }, { key: 'kurt', label: 'Kurtosis' }
+    ];
+
+    if (format === 'table') {
+        const tw = document.createElement("div");
+        tw.className = "table-wrapper stats-table";
+        const table = document.createElement("table");
+        table.className = "stats-table";
+        const thead = document.createElement("thead");
+        const hr = document.createElement("tr");
+        const thM = document.createElement("th");
+        thM.textContent = "Métrique";
+        hr.appendChild(thM);
+        Object.keys(data).forEach(col => {
+            const th = document.createElement("th");
+            th.textContent = col;
+            hr.appendChild(th);
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        metrics.forEach(m => {
+            const row = document.createElement("tr");
+            const tdM = document.createElement("td");
+            tdM.className = "metric-name";
+            tdM.textContent = m.label;
+            row.appendChild(tdM);
+            Object.keys(data).forEach(col => {
+                const td = document.createElement("td");
+                const v  = data[col]?.[m.key];
+                if (v === undefined || v === null || (typeof v === 'number' && isNaN(v))) {
+                    td.textContent = "-"; td.className = "null-value";
+                } else {
+                    td.textContent = typeof v === 'number' ? v.toFixed(4) : v;
+                    if (typeof v === 'number') td.className = "number-value";
+                }
+                row.appendChild(td);
+            });
+            tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        tw.appendChild(table);
+        section.appendChild(tw);
+    } else {
+        const grid = document.createElement("div");
+        grid.className = "stats-cards-grid";
+        Object.entries(data).forEach(([colName, stats]) => {
+            const card = document.createElement("div");
+            card.className = "stats-card";
+            const header = document.createElement("div");
+            header.className = "stats-card-header";
+            header.innerHTML = `<h3>${colName}</h3>`;
+            card.appendChild(header);
+            const body = document.createElement("div");
+            body.className = "stats-card-body";
+            metrics.forEach(m => {
+                const row = document.createElement("div");
+                row.className = "stat-row";
+                const sl = document.createElement("span");
+                sl.className = "stat-label";
+                sl.textContent = m.label + ":";
+                const sv = document.createElement("span");
+                sv.className = "stat-value";
+                const v = stats[m.key];
+                if (v === undefined || v === null || (typeof v === 'number' && isNaN(v))) {
+                    sv.textContent = "-"; sv.classList.add("null-value");
+                } else {
+                    sv.textContent = typeof v === 'number' ? v.toFixed(4) : v;
+                }
+                row.appendChild(sl);
+                row.appendChild(sv);
+                body.appendChild(row);
+            });
+            card.appendChild(body);
+            grid.appendChild(card);
+        });
+        section.appendChild(grid);
+    }
+    return section;
+}
