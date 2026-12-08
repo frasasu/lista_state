@@ -2096,3 +2096,17 @@ async function copyElementToClipboard(element, btn) {
         alert("Erreur lors de la copie dans le presse-papiers");
     }
 }
+
+function createCopyButton(getTarget, label = '📋 Copier') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn no-copy';
+    btn.innerHTML = label;
+    btn.title = "Copier pour coller dans un rapport";
+    btn.onclick = (e) => {
+        e.stopPropagation();
+        const target = typeof getTarget === 'function' ? getTarget() : getTarget;
+        copyElementToClipboard(target, btn);
+    };
+    return btn;
+}
