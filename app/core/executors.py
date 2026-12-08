@@ -39,8 +39,6 @@ class Evaluator:
         self.variables: Dict[str, Any] = {}
         self.output_messages: List[Dict[str, Any]] = []
         self.current_line = 0
-
-        # Initialiser les nouveaux modules
         self.stats = StatsCalculator()
         self.viz = Visualizer()
         self.lib_engine = get_engine()
@@ -166,9 +164,9 @@ class Evaluator:
             self.evaluate_summary(command)
         elif cmd_type == "clean":
             self.evaluate_clean(command)
-        elif cmd_type =="use":
-            self.evaluate_use_command(command)
-        elif cmd_type=="lib_command":
+        elif cmd_type == "use":
+            self.evaluate_use(command)
+        elif cmd_type == "lib_command":
             self.evaluate_lib_command(command)
         else:
             self.add_output("error", f"Type de commande inconnu: {cmd_type}", self.current_line)
@@ -351,9 +349,20 @@ class Evaluator:
                 ) from e
 
         return None
-                
 
-
+    def _get_native_functions(self) -> set:
+        """Retourne l'ensemble des noms de fonctions natives."""
+        return {
+            'SUM', 'AVG', 'MEAN', 'MEDIAN', 'MODE', 'COUNT', 'MIN', 'MAX',
+            'STD', 'VAR', 'SKEW', 'KURT', 'QUANTILE', 'PERCENTILE', 'CORR',
+            'COV', 'CROSSTAB', 'FREQ', 'TOP', 'ENTROPY', 'RANK', 'ROW_NUMBER',
+            'LOG', 'EXP', 'SQRT', 'ABS', 'ROUND', 'FLOOR', 'CEIL',
+            'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'POWER', 'MOD',
+            'T_TEST', 'T_TEST_INDEPENDENT', 'ANOVA', 'CHI2', 'MANN_WHITNEY',
+            'KRUSKAL', 'KS_TEST', 'ADF_TEST', 'KPSS_TEST', 'ACF', 'PACF',
+            'DECOMPOSE', 'CUSUM', 'SEASONAL_STRENGTH', 'TREND', 'EXPONENTIAL_SMOOTHING'
+        }
+    
 
     # ========== COMMANDE LOAD ==========
 
@@ -425,8 +434,6 @@ class Evaluator:
         for operation in contents:
             op_type = operation.get("type")
             operations_applied.append(op_type)
-
-            # Opérations existantes
             if op_type == "select":
                 df = self.apply_select(df, operation)
             elif op_type == "drop":
