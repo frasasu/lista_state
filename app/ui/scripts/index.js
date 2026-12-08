@@ -336,6 +336,40 @@ class DataTableManager {
         }
     }
 
+    async handleNewSession(name, data) {
+        this.core.sessionName = name;
+        this.core.payload = data;
+
+        const session_tiles = document.querySelectorAll(".session-tile-data");
+        session_tiles.forEach(tile => {
+            tile.innerHTML = `<div>Session - ${name}</div>`;
+        });
+
+        const first_table = Object.keys(data.tables)[0];
+        if (first_table) {
+            this.currentNameTable = first_table;
+            this.displayTable(first_table);
+        }
+        this.displayListTable();
+
+        if (window.analysisManager) {
+            window.analysisManager.displayListAnalysis();
+            const firstAnalysis = Object.keys(data.analysis)[0];
+            if (firstAnalysis) {
+                window.analysisManager.currentAnalysisName = firstAnalysis;
+                window.analysisManager.displayAnalysis(firstAnalysis);
+            } else {
+                window.analysisManager.editor.value = "";
+                window.analysisManager.updateLineNumbers();
+            }
+        }
+
+        await this.core.save();
+
+        alert(`Session "${name}" créée avec succès !`);
+    }
+
+
 
 
 }
