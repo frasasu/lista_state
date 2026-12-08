@@ -571,6 +571,180 @@ class AnalysisManager {
         }
         this.lineNumbers.innerHTML = html;
     }
+    EventListeners() {
+        this.updateLineNumbers();
+
+        setTimeout(() => this._syncEditorStyles(), 10);
+
+        this.editor.addEventListener('input', () => {
+            this.updateLineNumbers();
+
+            clearTimeout(this.highlightTimeout);
+            this.highlightTimeout = setTimeout(() => this._refreshHighlight(), 80);
+
+            const text = this.editor.value;
+            const pos = this.editor.selectionStart;
+            let start = pos;
+            while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+            const prefix = text.slice(start, pos);
+
+            if (prefix.length >= 2) {
+                this._showSuggestions(prefix);
+            } else {
+                this._hideSuggestions();
+            }
+        });
+
+        this.editor.addEventListener('scroll', () => {
+            if (this.lineNumbers) {
+                this.lineNumbers.scrollTop = this.editor.scrollTop;
+            }
+        });
+
+        this.editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === ' ') {
+                e.preventDefault();
+                const text = this.editor.value;
+                const pos = this.editor.selectionStart;
+                let start = pos;
+                while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+                this._showSuggestions(text.slice(start, pos));
+                return;
+            }
+
+            const container = document.getElementById('dslSuggestions');
+
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && container) {
+                e.preventDefault();
+                const items = [...container.querySelectorAll('.suggestion-item')];
+                if (!items.length) return;
+
+                let idx = items.findIndex(el => el.classList.contains('active'));
+                items[idx] ? .classList.remove('active');
+
+                if (e.key === 'ArrowDown') {
+                    idx = (idx + 1) % items.length;
+                } else {
+                    idx = (idx - 1 + items.length) % items.length;
+                }
+                items[idx].classList.add('active');
+                items[idx].scrollIntoView({ block: 'nearest' });
+                return;
+            }
+
+            if (e.key === 'Enter' && !e.shiftKey && container) {
+                const active = container.querySelector('.suggestion-item.active');
+                if (active) {
+                    e.preventDefault();
+                    this._insertSuggestion(active.dataset.word);
+                    return;
+                }
+                this._hideSuggestions();
+            }
+
+            if (e.key === 'Tab' && container) {
+                const active = container.querySelector('.suggestion-item.active');
+                if (active) {
+                    e.preventDefault();
+                    this._insertSuggestion(active.dataset.word);
+                    return;
+                }
+            }
+
+            if (e.key === 'Escape') {
+                this._hideSuggestions();
+            }
+        });
+
+        this.editor.addEventListener('blur', () => {
+            setTimeout(() => this._hideSuggestions(), 150);
+        });
+
+        document.querySelector(".analysis .left .bottom .box .new")
+            .addEventListener("click", (e) => {
+                e.preventDefault();
+                document.getElementById("modal-new-analysis").style.display = "flex";
+            });
+
+        document.querySelector(".analysis .left .bottom .box .delete")
+            .addEventListener("click", (e) => {
+                e.preventDefault();
+                document.getElementById("modal-delete-analysis").style.display = "flex";
+            });
+
+        document.querySelector(".modal-delete-analysis .modal-content .btns .cancel")
+            .addEventListener("click", () => {
+                document.getElementById("modal-delete-analysis").style.display = "none";
+            });
+
+        document.querySelector(".modal-new-analysis .modal-content .btns .cancel")
+            .addEventListener("click", () => {
+                document.getElementById("modal-new-analysis").style.display = "none";
+            });
+
+        document.querySelector(".modal-new-analysis .modal-content .btns .add_new")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                const name = document.querySelector(".modal-new-analysis .modal-content .input input").value.trim();
+                if (!name) return;
+
+                if (Object.keys(this.core.payload.analysis).includes(name)) {
+                    alert(`L'analyse "${name}" existe déjà.`);
+                    return;
+                }
+
+                this.core.payload.analysis[name] = "# Nouvelle analyse\nLoad demo as data\nDescribe demo";
+                this.currentAnalysisName = name;
+                this.displayAnalysis(name);
+                this.displayListAnalysis();
+                this.populateResultSelect();
+                await this.core.save();
+                document.getElementById("modal-new-analysis").style.display = "none";
+                alert(`Le fichier d'analyse "${name}" est sauvegardé avec succès.`);
+            });
+
+        document.querySelector(".modal-delete-analysis .modal-content .btns .delete")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                const name = document.querySelector(".modal-delete-analysis .modal-content .input input").value.trim();
+                this.deleteAnalysis(name);
+            });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
+                e.preventDefault();
+                if (this.currentAnalysisName) {
+                    this.deleteAnalysis(this.currentAnalysisName);
+                }
+            }
+        });
+
+        document.querySelector(".analysis .left .bottom .box .run")
+            .addEventListener("click", async(e) => {
+                e.preventDefault();
+                await this.runAnalysis();
+            });
+
+        this.resultSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (selected) {
+                this.showStoredResults(selected);
+                if (this.core.payload.analysis[selected]) {
+                    this.currentAnalysisName = selected;
+                    this.displayAnalysis(selected);
+                    this.highlightCurrentAnalysis();
+                }
+            } else {
+                this.resultContent.innerHTML = '<div class="no-results">Aucun résultat à afficher</div>';
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        });
+    }
 
 
 
