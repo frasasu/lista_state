@@ -81,6 +81,16 @@ class AnalysisManager {
 
         this._overlay.style.padding = style.padding;
     }
+    _refreshHighlight() {
+        if (!this._overlay || !this.editor) return;
+        const raw = this.editor.value;
+        this._overlay.innerHTML = this._highlightDSL(raw);
+
+        this._syncEditorStyles();
+
+        this._overlay.scrollTop = this.editor.scrollTop;
+        this._overlay.scrollLeft = this.editor.scrollLeft;
+    }
 
 
 
