@@ -272,6 +272,57 @@ class AnalysisManager {
         }
         return tokens;
     }
+    _classifyWord(word, line, afterIdx) {
+        const KEYWORDS = new Set([
+            'Load', 'Transform', 'Analyze', 'Use', 'Describe', 'Show', 'Filter', 'filter', 'Viz',
+            'Select', 'Group', 'group_by', 'join', 'drop', 'Create', 'Rename', 'Sort', 'Limit', 'agg',
+            'With', 'with', 'as', 'by', 'on', 'from', 'into', 'describe', 'describe_all', 'Stats', 'stats',
+            'select', 'drop', 'drop_na', 'fill_na', 'WHEN', 'CASE', 'END', 'THEN', 'ELSE', 'create_feature',
+            'Visualize'
+        ]);
+        const FUNCTIONS = new Set([
+            'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'STD', 'VAR', 'MEDIAN', 'MODE',
+            'RANK', 'DENSE_RANK', 'ROW_NUMBER', 'FIRST', 'LAST', 'LAG', 'LEAD', 'NTILE'
+        ]);
+        const LIB_FUNCTIONS = new Set([
+            'SHAPIRO', 'LILLIEFORS', 'JARQUE_BERA', 'IS_NORMAL',
+            'TTEST', 'TTEST_ONE', 'WELCH_TTEST', 'PAIRED_TTEST',
+            'PEARSON', 'SPEARMAN', 'KENDALL', 'CORR_PVALUE',
+            'ANOVA', 'ANOVA_ONE', 'TUKEY_HSD',
+            'MANNWHITNEY', 'WILCOXON', 'KRUSKAL', 'FRIEDMAN',
+            'CHI2', 'CHI2_TEST', 'FISHER_EXACT', 'CRAMERS_V',
+            'LINEAR_REG', 'MULTIPLE_REG', 'R_SQUARED', 'PREDICT',
+            'AUTOCORR', 'LJUNG_BOX', 'TREND', 'SEASONALITY'
+        ]);
+        const LIB_COMMANDS = new Set([
+            'TestNorm', 'TestCorr', 'TestANOVA', 'TestNonParam',
+            'Regression', 'Contingency', 'TimeSeries'
+        ]);
+        const OPERATORS_WORD = new Set(['AND', 'OR', 'NOT']);
+        const BOOLEANS = new Set(['true', 'false']);
+
+        if (BOOLEANS.has(word)) return 'boolean';
+        if (OPERATORS_WORD.has(word)) return 'operator';
+        if (KEYWORDS.has(word)) return 'keyword';
+
+        const afterTrimmed = line.slice(afterIdx).trimStart();
+        if (afterTrimmed.startsWith('(')) {
+            if (FUNCTIONS.has(word)) return 'function';
+            if (LIB_FUNCTIONS.has(word)) return 'lib-function';
+            return 'function-call';
+        }
+
+        if (afterTrimmed.startsWith('=')) {
+            return 'variable-assign';
+        }
+
+        if (afterTrimmed.startsWith('{')) {
+            return 'object-key';
+        }
+
+        if (LIB_COMMANDS.has(word)) return 'lib-command';
+        return 'plain';
+    }
 
 
 
