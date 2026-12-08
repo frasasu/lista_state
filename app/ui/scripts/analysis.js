@@ -65,5 +65,23 @@ class AnalysisManager {
         this._scrollBound();
     }
 
+    _syncEditorStyles() {
+        if (!this._overlay || !this.editor) return;
+        const style = window.getComputedStyle(this.editor);
+
+        const props = [
+            'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
+            'letterSpacing', 'wordSpacing', 'tabSize', 'paddingTop', 'paddingRight',
+            'paddingBottom', 'paddingLeft', 'boxSizing', 'whiteSpace'
+        ];
+
+        props.forEach(p => {
+            this._overlay.style[p] = style[p];
+        });
+
+        this._overlay.style.padding = style.padding;
+    }
+
+
 
 }
