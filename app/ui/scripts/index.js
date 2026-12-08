@@ -308,20 +308,33 @@ class DataTableManager {
             }
         }
     }
+    async ChoosePathNewSession() {
+        const nameInput = document.getElementById("name-session");
+        if (!nameInput || !nameInput.value) {
+            alert("Veuillez entrer un nom de session");
+            return;
+        }
 
+        try {
+            const result = await pywebview.api.ChoosePathNewSession(nameInput.value);
 
+            if (result && result.error) {
+                alert(`Erreur: ${result.error}`);
+                return;
+            }
+            if (result && result.cancelled) {
+                return;
+            }
 
+            if (result && result.success) {
+                await this.handleNewSession(result.name, result.data);
+            }
 
-
-
-
-
-
-
-
-
-
-
+        } catch (error) {
+            console.error("Erreur:", error);
+            alert("Une erreur est survenue lors de la création de la session");
+        }
+    }
 
 
 
