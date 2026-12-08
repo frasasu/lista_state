@@ -819,6 +819,68 @@ class DataTableManager {
     openModalDeleteTable() {
         document.getElementById("modal-delete-table").style.display = "flex";
     }
+    async CreateNewTable() {
+        if (!this.core.sessionName) {
+            alert("Aucune session sélectionnée !");
+            return;
+        }
+
+        const nameInput = document.querySelector(".form-group-new-table .table_name_new");
+        const columnsInput = document.querySelector(".form-group-new-table .table_columns_new");
+
+        if (!nameInput || !columnsInput) {
+            alert("Champs du formulaire non trouvés !");
+            return;
+        }
+
+        const tableName = nameInput.value.trim();
+        const columnsInputValue = columnsInput.value.trim();
+
+        if (!tableName) {
+            alert("Veuillez entrer un nom de table !");
+            return;
+        }
+
+        if (!columnsInputValue) {
+            alert("Veuillez entrer des noms de colonnes (séparés par des virgules) !");
+            return;
+        }
+
+        const names_columns = columnsInputValue
+            .split(",")
+            .map(col => col.trim())
+            .filter(col => col.length > 0);
+
+        if (names_columns.length === 0) {
+            alert("Aucune colonne valide trouvée !");
+            return;
+        }
+
+        if (this.core.payload.tables[tableName]) {
+            alert(`La table "${tableName}" existe déjà !`);
+            return;
+        }
+
+        const tableDatas = {};
+        const initialRows = 3;
+        for (let name_column of names_columns) {
+            // Initialiser avec des valeurs manquantes (null) plutôt que chaînes vides
+            tableDatas[name_column] = Array(initialRows).fill(MISSING_VALUE);
+        }
+
+        this.core.payload.tables[tableName] = tableDatas;
+
+        await this.core.save();
+
+        this.currentNameTable = tableName;
+        this.displayTable(tableName);
+        this.displayListTable();
+
+        nameInput.value = "";
+        columnsInput.value = "";
+
+        document.getElementById("modal-add-table").style.display = "none";
+    }
 
 
 
