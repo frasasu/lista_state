@@ -858,6 +858,41 @@ class AnalysisManager {
         this.buildResultSections(container, this.groupResults(results));
         rightPanel.appendChild(container);
     }
+    groupResults(results) {
+        const grouped = {
+            table: [],
+            analysis: [],
+            stats: [],
+            describe: [],
+            describe_all: [],
+            summary: [],
+            svg: [],
+            info: [],
+            success: [],
+            error: [],
+            lib_command: []
+        };
+        results.forEach(result => {
+            if (result.type === 'svg') {
+                grouped.svg.push(result);
+            } else if (result.type === 'analysis' && result.content ? .type === 'stats') {
+                grouped.stats.push(result);
+            } else if (result.type === 'analysis' && result.content ? .type === 'describe') {
+                grouped.describe.push(result.content);
+            } else if (result.type === 'analysis' && result.content ? .type === 'describe_all') {
+                grouped.describe_all.push(result.content);
+            } else if (result.type === 'analysis' && result.content ? .type === 'summary') {
+                grouped.summary.push(result.content);
+            } else if (result.type === 'lib_command') {
+                grouped.lib_command.push(result);
+            } else if (grouped[result.type] !== undefined) {
+                grouped[result.type].push(result);
+            } else {
+                grouped.info.push(result);
+            }
+        });
+        return grouped;
+    }
 
 
 
