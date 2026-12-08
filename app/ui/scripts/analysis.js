@@ -435,5 +435,84 @@ class AnalysisManager {
         return { x, y };
     }
 
+    _showSuggestions(prefix) {
+        this._hideSuggestions();
+        if (!prefix || prefix.length < 2) return;
+
+        const lowerPrefix = prefix.toLowerCase();
+        const matches = this.suggestions
+            .filter(s => s.word.toLowerCase().startsWith(lowerPrefix))
+            .slice(0, 8);
+        if (matches.length === 0) return;
+
+        const container = document.createElement('div');
+        container.className = 'dsl-suggestions';
+        container.id = 'dslSuggestions';
+
+        const TYPE_ICON = {
+            'keyword': '🔑',
+            'function': '📊',
+            'lib-function': '📦',
+            'lib-command': '⚡'
+        };
+
+        matches.forEach((s, index) => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item' + (index === 0 ? ' active' : '');
+            item.dataset.word = s.word;
+
+            item.innerHTML = `
+                <span class="suggestion-icon">${TYPE_ICON[s.type] || '📌'}</span>
+                <span class="suggestion-word">${s.word}</span>
+                <span class="suggestion-desc">${s.desc}</span>
+            `;
+
+            item.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                this._insertSuggestion(s.word);
+            });
+
+            item.addEventListener('mouseenter', () => {
+                container.querySelectorAll('.suggestion-item')
+                    .forEach(el => el.classList.remove('active'));
+                item.classList.add('active');
+            });
+
+            container.appendChild(item);
+        });
+
+        const caretPos = this.editor.selectionStart;
+        const coords = this._getCaretCoords(this.editor, caretPos);
+        const edRect = this.editor.getBoundingClientRect();
+
+        const wrapper = document.querySelector('.editor-wrapper');
+        if (!wrapper) return;
+
+        container.style.position = 'absolute';
+
+        const wrapRect = wrapper.getBoundingClientRect();
+        let top = (edRect.top - wrapRect.top) + coords.y + parseInt(window.getComputedStyle(this.editor).lineHeight || 22);
+        let left = (edRect.left - wrapRect.left) + coords.x;
+
+        container.style.top = top + 'px';
+        container.style.left = left + 'px';
+
+        wrapper.style.position = 'relative';
+        wrapper.appendChild(container);
+
+        requestAnimationFrame(() => {
+            const cRect = container.getBoundingClientRect();
+            const wRect = wrapper.getBoundingClientRect();
+            if (cRect.right > wRect.right) {
+                container.style.left = Math.max(0, left - (cRect.right - wRect.right)) + 'px';
+            }
+            if (cRect.bottom > window.innerHeight) {
+                const lineH = parseInt(window.getComputedStyle(this.editor).lineHeight || 22);
+                container.style.top = (top - cRect.height - lineH) + 'px';
+            }
+        });
+    }
+
+
 
 }
