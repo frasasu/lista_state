@@ -917,6 +917,17 @@ class AnalysisManager {
             this.hasResults = false;
         }
     }
+    showResultTab() {
+        const resultTab = document.getElementById('resultTab');
+        if (resultTab) {
+            resultTab.style.display = 'block';
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            resultTab.classList.add('active');
+        }
+        if (typeof dataManager !== 'undefined' && dataManager.switchTab) {
+            dataManager.switchTab('result');
+        }
+    }
 
 
 }
