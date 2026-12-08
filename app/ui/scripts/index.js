@@ -813,6 +813,9 @@ class DataTableManager {
             activeTab.classList.add("active");
         }
     }
+    openModalAddTable() {
+        document.getElementById("modal-add-table").style.display = "flex";
+    }
 
 
 
