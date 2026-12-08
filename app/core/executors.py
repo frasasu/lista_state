@@ -291,6 +291,68 @@ class Evaluator:
                     "traceback":traceback.format_exc()
                 },self.current_line)
 
+    def _eval_function(self,func_name: str, args: list, kwargs: dict, context:dict):
+        """
+        Evalue une fonction,avec fallback vers les librairies pour les fonctions inconnues.
+        """
+
+        if func_name == "SUM":
+            return sum(args[0]) if args else 0
+        elif func_name == "AVG" or func_name == "MEAN":
+            return sum(args[0])/len(args[0]) if args and args[0] else 0
+        elif func_name == "COUNT":
+            return len(args[0]) if args else 0
+        elif func_name =="MIN":
+            return min(args[0]) if args else None
+        elif func_name =="MAX":
+            return max(args[0]) if args else None
+        elif func_name== "STD":
+            if args and len(args[0]) > 1 :
+                mean = sum(args[0])/len(args[0])
+                variance = sum((x-mean)**2 for x in args[0])/(len(args[0]) - 1)  
+                return math.sqrt(variance)
+            return 0
+        elif func_name=="VAR":
+            if args and len(args[0]) > 1:
+                mean = sum(args[0]) / len(args[0])
+                return sum((x - mean) ** 2 for x in args[0]) / (len(args[0]) - 1)
+            return 0
+        elif func_name == "CORR":
+            if len(args) >= 2:
+                x, y = args[0], args[1]
+                if len(x) > 1 and len(y) > 1:
+                    mean_x = sum(x) / len(x)
+                    mean_y = sum(y) / len(y)
+                    num = sum((xi - mean_x) * (yi - mean_y) for xi, yi in zip(x, y))
+                    den_x = math.sqrt(sum((xi - mean_x) ** 2 for xi in x))
+                    den_y = math.sqrt(sum((yi - mean_y) ** 2 for yi in y))
+                    if den_x * den_y != 0:
+                        return num / (den_x * den_y)
+            return 0
+        elif func_name=="LOG":
+            return [math.log(v) if v > 0 else float('-inf') for v in args[0]] if args else []
+        elif func_name=="EXP":
+            return [math.exp(v) for v in args[0]] if args else []
+        elif func_name =="SQRT":
+            return [math.sqrt(v) if v >= 0 else float('nan') for v in args[0]] if args else []
+        elif func_name == "ABS":
+            return [abs(v) for v in args[0]] if args else []
+        elif func_name == "ROUND":
+            decimals = args[1] if len(args) > 1 else 0
+            return [round(v, decimals) for v in args[0]] if args else []
+
+        lib_fn = self.lib_engine.get_function(func_name)
+        if lib_fn is not None:
+            try:
+                return lib_fn(*args, **kwargs)
+            except Exception as e:
+                raise ValueError(
+                    f"Erreur dans la fonction '{func_name}' (lib) : {e}"
+                ) from e
+
+        return None
+                
+
 
 
     # ========== COMMANDE LOAD ==========
