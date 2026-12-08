@@ -517,23 +517,42 @@ class AnalysisManager {
         if (el) el.remove();
     }
     _insertSuggestion(word) {
-        const textarea = this.editor;
-        const pos = textarea.selectionStart;
-        const text = textarea.value;
+            const textarea = this.editor;
+            const pos = textarea.selectionStart;
+            const text = textarea.value;
 
-        let start = pos;
-        while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+            let start = pos;
+            while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
 
-        textarea.value = text.slice(0, start) + word + text.slice(pos);
+            textarea.value = text.slice(0, start) + word + text.slice(pos);
 
-        const newPos = start + word.length;
-        textarea.selectionStart = newPos;
-        textarea.selectionEnd = newPos;
+            const newPos = start + word.length;
+            textarea.selectionStart = newPos;
+            textarea.selectionEnd = newPos;
 
-        this._hideSuggestions();
-        textarea.focus();
+            this._hideSuggestions();
+            textarea.focus();
+            this.updateLineNumbers();
+            this._refreshHighlight();
+        }
+        // ============================================================
+        // GESTION DE L'ÉDITEUR
+        // ============================================================
+
+    displayAnalysis(name) {
+        if (!name || !this.core.payload.analysis[name]) {
+            if (this.editor) this.editor.value = '';
+            this._refreshHighlight();
+            this.updateLineNumbers();
+            return;
+        }
+        this.editor.value = this.core.payload.analysis[name];
         this.updateLineNumbers();
-        this._refreshHighlight();
+        this._hideSuggestions();
+        setTimeout(() => {
+            this._refreshHighlight();
+            this._syncEditorStyles();
+        }, 30);
     }
 
 
