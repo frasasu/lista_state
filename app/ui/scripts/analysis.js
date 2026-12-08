@@ -787,6 +787,58 @@ class AnalysisManager {
         this.core.payload.analysis[this.currentAnalysisName] = this.editor.value;
         await this.core.save();
     }
+    async runAnalysis() {
+        const code = this.editor.value;
+        const settings = this.core.getSettings();
+        const runBtn = document.querySelector(".analysis .left .bottom .box .run");
+
+        await this.saveCurrentAnalysis();
+        this.showAnalysisLoading();
+
+        if (runBtn) {
+            runBtn.classList.add("running");
+            runBtn.style.pointerEvents = "none";
+        }
+
+        try {
+            const result = await pywebview.api.evaluate_dsl(code, this.core.payload);
+
+            if (result.success) {
+                this.core.payload = result.datas;
+                this.lastResults = result.messages;
+                this.core.storeResults(this.currentAnalysisName, result.messages);
+                this.showResultsInResultTab(result.messages, settings);
+                this.displayResultsInAnalysis(result.messages, settings);
+                this.populateResultSelect();
+                await this.core.save();
+            } else {
+                const errorResults = result.messages || [{
+                    type: 'error',
+                    content: result.errors ? .join('\n') || 'Erreur inconnue'
+                }];
+                this.lastResults = errorResults;
+                this.core.storeResults(this.currentAnalysisName, errorResults);
+                this.showResultsInResultTab(errorResults, settings);
+                this.displayResultsInAnalysis(errorResults, settings);
+                this.populateResultSelect();
+            }
+        } catch (error) {
+            console.error("Erreur lors de l'exécution:", error);
+            const errorResults = [{
+                type: 'error',
+                content: `Erreur inattendue : ${error?.message || error}`
+            }];
+            this.core.storeResults(this.currentAnalysisName, errorResults);
+            this.showResultsInResultTab(errorResults, settings);
+            this.displayResultsInAnalysis(errorResults, settings);
+        } finally {
+            if (runBtn) {
+                runBtn.classList.remove("running");
+                runBtn.style.pointerEvents = "";
+            }
+            this.showResultTab();
+        }
+    }
 
 
 
