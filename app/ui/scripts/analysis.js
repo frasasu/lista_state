@@ -893,7 +893,20 @@ class AnalysisManager {
         });
         return grouped;
     }
-
+    buildResultSections(container, grouped) {
+        if (grouped.error.length > 0) container.appendChild(createErrorSection(grouped.error));
+        if (grouped.svg.length > 0) container.appendChild(createSVGSection(grouped.svg));
+        if (grouped.lib_command.length > 0) container.appendChild(createLibCommandSection(grouped.lib_command));
+        if (grouped.table.length > 0) container.appendChild(createTableSection(grouped.table));
+        grouped.summary.forEach(s => container.appendChild(createSummarySection(s)));
+        grouped.describe.forEach(d => container.appendChild(createDescribeSection(d)));
+        grouped.describe_all.forEach(d => container.appendChild(createDescribeAllSection(d)));
+        if (grouped.analysis.length > 0) container.appendChild(createAnalysisSection(grouped.analysis));
+        if (grouped.stats.length > 0) container.appendChild(createStatsSection(grouped.stats));
+        if (grouped.success.length > 0 || grouped.info.length > 0) {
+            container.appendChild(createInfoSection([...grouped.success, ...grouped.info]));
+        }
+    }
 
 
 }
