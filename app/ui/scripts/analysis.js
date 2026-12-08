@@ -1597,3 +1597,126 @@ function createDescribeSection(results) {
     }
     return section;
 }
+function createDescribeAllSection(results) {
+    const section = document.createElement("div");
+    section.className = "results-section describe-all-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = `📈 Statistiques complètes - ${results.target || 'Table'}`;
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    if (results.shape) {
+        const bar = document.createElement("div");
+        bar.className = "info-bar";
+        bar.innerHTML = `<span class="info-badge">📊 ${results.shape[0]} lignes</span><span class="info-badge">📋 ${results.shape[1]} colonnes</span>`;
+        section.appendChild(bar);
+    }
+
+    const data = results.results || {};
+    const tabsC = document.createElement("div");
+    tabsC.className = "stats-tabs";
+    const numTab = document.createElement("div");
+    numTab.className = "stats-tab active";
+    numTab.textContent = "Numériques";
+    const catTab = document.createElement("div");
+    catTab.className = "stats-tab";
+    catTab.textContent = "Catégorielles";
+    tabsC.appendChild(numTab);
+    tabsC.appendChild(catTab);
+    section.appendChild(tabsC);
+
+    const numC = document.createElement("div");
+    numC.className = "stats-content active";
+    const catC = document.createElement("div");
+    catC.className = "stats-content";
+
+    const numCols = [], catCols = [];
+    Object.entries(data).forEach(([col, info]) => {
+        if (info.type === 'numeric') numCols.push([col, info]);
+        else catCols.push([col, info]);
+    });
+
+    const numStats = [
+        { label:'Count',   key:'count'  }, { label:'Missing', key:'missing' },
+        { label:'Mean',    key:'mean'   }, { label:'Std Dev',  key:'std'    },
+        { label:'Min',     key:'min'    }, { label:'Max',      key:'max'    },
+        { label:'Median',  key:'median' }
+    ];
+    const catStats = [
+        { label:'Count',   key:'count'  }, { label:'Missing', key:'missing' },
+        { label:'Unique',  key:'unique' }, { label:'Top',      key:'top'    },
+        { label:'Freq',    key:'freq'   }, { label:'Entropy',  key:'entropy'}
+    ];
+
+    function buildStatCard(colName, stats, statList, extraClass) {
+        const card = document.createElement("div");
+        card.className = `stats-card ${extraClass}`;
+        const header = document.createElement("div");
+        header.className = "stats-card-header";
+        header.innerHTML = `<h3>${colName}</h3><span class="col-type">${extraClass === 'numeric' ? '🔢 numérique' : '🏷️ catégorielle'}</span>`;
+        card.appendChild(header);
+        const body = document.createElement("div");
+        body.className = "stats-card-body";
+        statList.forEach(m => {
+            const row = document.createElement("div");
+            row.className = "stat-row";
+            const sl = document.createElement("span");
+            sl.className = "stat-label";
+            sl.textContent = m.label + ":";
+            const sv = document.createElement("span");
+            sv.className = "stat-value";
+            const v = stats[m.key];
+            if (v === undefined || v === null) {
+                sv.textContent = "-";
+            } else if (typeof v === 'number' && (m.label === 'Entropy' || extraClass === 'numeric')) {
+                sv.textContent = Number.isInteger(v) ? v : v.toFixed(4);
+            } else {
+                sv.textContent = v;
+            }
+            row.appendChild(sl);
+            row.appendChild(sv);
+            body.appendChild(row);
+        });
+        card.appendChild(body);
+        return card;
+    }
+
+    if (numCols.length > 0) {
+        const g = document.createElement("div");
+        g.className = "stats-cards-grid";
+        numCols.forEach(([col, info]) => g.appendChild(buildStatCard(col, info, numStats, 'numeric')));
+        numC.appendChild(g);
+    } else {
+        const em = document.createElement("div");
+        em.className = "empty-message";
+        em.textContent = "Aucune colonne numérique";
+        numC.appendChild(em);
+    }
+
+    if (catCols.length > 0) {
+        const g = document.createElement("div");
+        g.className = "stats-cards-grid";
+        catCols.forEach(([col, info]) => g.appendChild(buildStatCard(col, info, catStats, 'categorical')));
+        catC.appendChild(g);
+    } else {
+        const em = document.createElement("div");
+        em.className = "empty-message";
+        em.textContent = "Aucune colonne catégorielle";
+        catC.appendChild(em);
+    }
+
+    section.appendChild(numC);
+    section.appendChild(catC);
+
+    numTab.addEventListener('click', () => {
+        numTab.classList.add('active'); catTab.classList.remove('active');
+        numC.classList.add('active');   catC.classList.remove('active');
+    });
+    catTab.addEventListener('click', () => {
+        catTab.classList.add('active'); numTab.classList.remove('active');
+        catC.classList.add('active');   numC.classList.remove('active');
+    });
+
+    return section;
+}
