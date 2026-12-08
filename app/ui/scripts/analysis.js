@@ -516,6 +516,25 @@ class AnalysisManager {
         const el = document.getElementById('dslSuggestions');
         if (el) el.remove();
     }
+    _insertSuggestion(word) {
+        const textarea = this.editor;
+        const pos = textarea.selectionStart;
+        const text = textarea.value;
+
+        let start = pos;
+        while (start > 0 && /[a-zA-Z0-9_]/.test(text[start - 1])) start--;
+
+        textarea.value = text.slice(0, start) + word + text.slice(pos);
+
+        const newPos = start + word.length;
+        textarea.selectionStart = newPos;
+        textarea.selectionEnd = newPos;
+
+        this._hideSuggestions();
+        textarea.focus();
+        this.updateLineNumbers();
+        this._refreshHighlight();
+    }
 
 
 
