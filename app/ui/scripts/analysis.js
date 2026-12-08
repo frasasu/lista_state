@@ -1199,4 +1199,143 @@ function createDataframePreview(df) {
     }
     html += '</div>';
     return html;
+}// ============================================================
+// SECTIONS DE RÉSULTATS
+// ============================================================
+
+function createLibCommandSection(libCommands) {
+    const section = document.createElement("div");
+    section.className = "results-section lib-command-section";
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.innerHTML = '📦 Commandes de librairie';
+    section.appendChild(title);
+    addSectionCopyButton(title, () => section);
+
+    libCommands.forEach(cmd => {
+        const content = cmd.content || {};
+        const card = document.createElement("div");
+        card.className = "lib-command-card";
+
+        const header = document.createElement("div");
+        header.className = "lib-command-header";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "lib-command-name";
+        nameSpan.textContent = content.command || 'Commande inconnue';
+
+        const srcSpan = document.createElement("span");
+        srcSpan.className = "lib-command-source";
+        srcSpan.textContent = `📁 ${content.source || '?'}`;
+
+        header.appendChild(nameSpan);
+        header.appendChild(srcSpan);
+
+        if (content.columns?.length > 0) {
+            const b = document.createElement("span");
+            b.className = "lib-command-badge";
+            b.textContent = `Colonnes: ${content.columns.join(', ')}`;
+            header.appendChild(b);
+        }
+
+        if (content.kwargs && Object.keys(content.kwargs).length > 0) {
+            const kStr = Object.entries(content.kwargs).map(([k,v]) => {
+                if (typeof v === 'string') return `${k}="${v}"`;
+                if (Array.isArray(v))     return `${k}=[${v.join(', ')}]`;
+                return `${k}=${v}`;
+            }).join(', ');
+            const b = document.createElement("span");
+            b.className = "lib-command-badge";
+            b.textContent = `Paramètres: ${kStr}`;
+            header.appendChild(b);
+        }
+
+        if (content.alias) {
+            const b = document.createElement("span");
+            b.className = "lib-command-badge alias";
+            b.textContent = `→ ${content.alias}`;
+            header.appendChild(b);
+        }
+
+        const rtBadge = document.createElement("span");
+        rtBadge.className = `lib-command-badge result-type ${content.result_type === 'dataframe' ? 'dataframe' : 'value'}`;
+        rtBadge.textContent = content.result_type === 'dataframe' ? '📊 DataFrame' : '📈 Résultat';
+        header.appendChild(rtBadge);
+        card.appendChild(header);
+
+        if (content.result_type === 'dataframe' && content.preview) {
+            const tw = document.createElement("div");
+            tw.className = "table-wrapper";
+            const table = document.createElement("table");
+            table.className = "data-preview";
+            const thead = document.createElement("thead");
+            const hrow = document.createElement("tr");
+            const thIdx = document.createElement("th");
+            thIdx.textContent = "#";
+            hrow.appendChild(thIdx);
+            (content.columns_list || []).forEach((col, ci) => {
+                const th = document.createElement("th");
+                th.textContent = col;
+                if (content.types?.[ci]) th.title = `Type: ${content.types[ci]}`;
+                hrow.appendChild(th);
+            });
+            thead.appendChild(hrow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            (content.preview || []).forEach((row, idx) => {
+                const tr = document.createElement("tr");
+                const tdI = document.createElement("td");
+                tdI.className = "row-index";
+                tdI.textContent = idx + 1;
+                tr.appendChild(tdI);
+                (content.columns_list || []).forEach(col => {
+                    const td = document.createElement("td");
+                    const v  = row[col];
+                    if (v === null || v === undefined)   { td.textContent = "NULL"; td.className = "null-value"; }
+                    else if (typeof v === 'boolean')     { td.textContent = v ? "✓" : "✗"; td.className = v ? "boolean-true" : "boolean-false"; }
+                    else if (typeof v === 'number')      { td.textContent = v; td.className = "number-value"; }
+                    else {
+                        td.textContent = String(v).length > 50 ? String(v).slice(0, 50) + '…' : String(v);
+                        if (String(v).length > 50) td.title = String(v);
+                    }
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            tw.appendChild(table);
+            card.appendChild(tw);
+
+            if (content.shape) {
+                const mi = document.createElement("div");
+                mi.className = "table-more-info";
+                mi.textContent = `${content.shape[0]} lignes × ${content.shape[1]} colonnes`;
+                if (content.shape[0] > (content.preview || []).length) {
+                    mi.textContent += ` (affichage des ${(content.preview || []).length} premières lignes)`;
+                }
+                card.appendChild(mi);
+            }
+        } else {
+            const rc = document.createElement("div");
+            rc.className = "lib-command-result";
+            const rl = document.createElement("span");
+            rl.className = "result-label";
+            rl.textContent = "Résultat:";
+            const rv = document.createElement("span");
+            rv.className = "result-value";
+            const val = content.result;
+            if (typeof val === 'number')                { rv.textContent = Number.isInteger(val) ? val : val.toFixed(6); rv.classList.add("number-value"); }
+            else if (val === null || val === undefined) { rv.textContent = "NULL"; rv.classList.add("null-value"); }
+            else if (typeof val === 'boolean')          { rv.textContent = val ? "Vrai" : "Faux"; }
+            else if (typeof val === 'object')           { rv.innerHTML = formatComplexResult(val); }
+            else                                        { rv.textContent = String(val); }
+            rc.appendChild(rl);
+            rc.appendChild(rv);
+            card.appendChild(rc);
+        }
+
+        section.appendChild(card);
+    });
+    return section;
 }
