@@ -17,4 +17,13 @@ export class LibraryManager {
         });
         this.setupEventListeners();
     }
+
+    setupEventListeners() {
+        this.chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                this.executeCommand();
+            }
+        });
+    }
 }
