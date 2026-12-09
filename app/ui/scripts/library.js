@@ -442,4 +442,48 @@ export class LibraryManager {
         }
     }
 
+    async cmdUpdate(name, options = {}) {
+        if (!name) {
+            this.addMessage('bot', '❌ Veuillez spécifier le nom de la librairie à mettre à jour.', 'error');
+            return;
+        }
+        
+        await this.loadInstalled();
+        
+        if (!this.installedLibs.includes(name)) {
+            this.addMessage('bot', `❌ Librairie "${name}" n'est pas installée.`, 'error');
+            return;
+        }
+        
+        const force = options.force || options.f || false;
+        
+        this.addMessage('bot', `🔄 Mise à jour de "${name}"...`, 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            // update_library utilise force=True par défaut, mais on passe l'option
+            const result = await pywebview.api.update_library(name);
+            if (result && result.success) {
+                await this.loadInstalled();
+                this.renderLibraries();
+                this.addMessage('bot', `✅ Librairie "${name}" mise à jour avec succès.`, 'success');
+                if (result.messages) {
+                    for (const msg of result.messages) {
+                        if (msg.type === 'success' || msg.type === 'info') {
+                            this.addMessage('bot', msg.content, msg.type);
+                        }
+                    }
+                }
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Échec de la mise à jour'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur lors de la mise à jour: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+            await this.loadInstalled();
+            this.renderLibraries();
+        }
+    }
+
 }
