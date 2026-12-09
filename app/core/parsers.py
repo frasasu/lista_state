@@ -65,21 +65,22 @@ class Parser:
             'SUM', 'AVG', 'MEAN', 'MEDIAN', 'MODE', 'COUNT', 'MIN', 'MAX',
             'STD', 'VAR', 'SKEW', 'KURT', 'QUANTILE', 'PERCENTILE', 'CORR',
             'COV', 'CROSSTAB', 'FREQ', 'TOP', 'ENTROPY', 'RANK', 'ROW_NUMBER',
-            
+
             'LOG', 'EXP', 'SQRT', 'ABS', 'ROUND', 'FLOOR', 'CEIL',
             'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'POWER', 'MOD',
-            
+
             'WORD_COUNT', 'SENTENCE_COUNT', 'TOP_WORDS', 'TOP_PHRASES',
             'SENTIMENT', 'SUBJECTIVITY', 'LDA', 'KEYPHRASES', 'NER',
             'COSINE_SIMILARITY',
             
             'T_TEST','T_TEST_INDEPENDENT', 'ANOVA', 'CHI2', 'MANN_WHITNEY', 'KRUSKAL',
+
             'KS_TEST', 'ADF_TEST', 'KPSS_TEST', 'ACF', 'PACF',
             'DECOMPOSE', 'CUSUM', 'SEASONAL_STRENGTH', 'TREND', 'EXPONENTIAL_SMOOTHING',
-            
+
             # NOUVELLES FONCTIONS STATISTIQUES
             'MOMENT', 'GINI', 'SKEWNESS', 'KURTOSIS', 'COVARIANCE',
-            'F_TEST', 'SHAPIRO', 'SHAPIRO_WILK', 'ANDERSON', 'ANDERSON_DARLING',
+            'F_TEST', 'SHAPIRO', 'SHAPIRO_WILK', 'ANDERSON', 'ANDERSON_DARLING,
             
             # FONCTIONS DE DISTANCE
             'EUCLIDEAN', 'MANHATTAN', 'COSINE', 'JACCARD','MINKOWSKI',
@@ -745,7 +746,8 @@ class Parser:
         self.consume_any(['VIZ','VISUALIZE'])
 
         chart_types = ["HISTOGRAM", "BAR_CHART", "SCATTER", "LINE_CHART", "BOX_PLOT", 
-                        "VIOLIN_PLOT", "HEATMAP", "QQ_PLOT", "ACF_PLOT", "PIE_CHART", "PAIR_PLOT"]
+
+                       "VIOLIN_PLOT", "HEATMAP", "QQ_PLOT", "ACF_PLOT", "PIE_CHART", "PAIR_PLOT"]
         node["chart_type"] = self.consume_any(chart_types)["value"]
 
         node["target"] = self.consume("IDENTIFIER")["value"]
@@ -790,6 +792,11 @@ class Parser:
                 else:
                     params[param_name] = self.consume("IDENTIFIER")["value"] == "true"
             elif param_name == "x" or param_name == "y":
+
+                # Accepte soit une colonne unique (y = GDP), soit une liste de
+                # colonnes (y = [pib_moyen, inflation_moyenne]) pour les graphiques
+                # en lignes multi-séries.
+
                 if self.peek() and self.peek()["type"] == "LBRACKET":
                     params[param_name] = self.parse_list()
                 else:
@@ -809,13 +816,12 @@ class Parser:
     def parse_describe(self):
         node = {"type": "describe", "target": None, "columns": None, "options": {}}
         self.consume("DESCRIBE")
+        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
-
         if self.peek() and self.peek()["type"] == "LBRACKET":
             self.consume("LBRACKET")
             node["columns"] = self.parse_describe_columns()
             self.consume("RBRACKET")
-
         if self.peek() and self.peek()["type"] == "WITH":
             node["options"] = self.parse_with_options()
 
@@ -823,7 +829,7 @@ class Parser:
 
     def parse_describe_columns(self):
         columns = []
-
+        # Première colonne
         token = self.peek()
         if token["type"] == "IDENTIFIER":
             columns.append(self.consume("IDENTIFIER")["value"])
@@ -831,7 +837,7 @@ class Parser:
             columns.append(self.strip_quotes(self.consume("STRING")["value"]))
         else:
             self.error("Expected column name", token)
-
+        # Colonnes supplémentaires séparées par des virgules
         while self.peek() and self.peek()["type"] == "COMMA":
             self.consume("COMMA")
             token = self.peek()
@@ -847,8 +853,9 @@ class Parser:
     def parse_describe_all(self):
         node = {"type": "describe_all", "target": None, "options": {}}
         self.consume("DESCRIBE_ALL")
+        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
-
+        # Options WITH
         if self.peek() and self.peek()["type"] == "WITH":
             node["options"] = self.parse_with_options()
 
@@ -857,9 +864,14 @@ class Parser:
     def parse_summary(self):
         node = {"type": "summary", "target": None}
         self.consume("SUMMARY")
+
+        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
 
         return node
+
+    # ========== FONCTIONS EXISTANTES ==========
+
   
     def parse_select(self):
         node = {"type": "select", "args": []}

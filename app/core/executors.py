@@ -477,7 +477,8 @@ class Evaluator:
         elif var_df:
             self.variables[alias] = df.copy()
 
-        preview = df.head(10).to_dict(orient='records')
+        #preview = df.head(10).to_dict(orient='records')
+        preview = df.to_dict(orient='records')
         preview = self._convert_dict_to_json_serializable(preview)
 
         self.add_output("table", {

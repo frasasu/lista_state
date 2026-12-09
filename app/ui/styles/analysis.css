@@ -87,7 +87,7 @@
 }
 
 /* Editor Textarea - Modernisé */
-.analysis .left .top #editor {
+.analysis .left .top #editor-r {
     background: #1a1e2c;
     color: #f8f8f2;
     font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
@@ -108,12 +108,12 @@
     transition: all 0.2s ease;
 }
 
-.analysis .left .top #editor:focus {
+.analysis .left .top #editor-r.run {
     box-shadow: inset 0 0 0 2px #6272a4;
 }
 
 /* Syntax Highlighting Colors (pour référence JS) */
-.analysis .left .top #editor::selection {
+.analysis .left .top #editor-r::selection {
     background: #44475a;
 }
 
@@ -166,6 +166,54 @@
     color: white;
     border: none;
     flex: 2;
+}
+
+/* État "en cours" du bouton Run pendant l'exécution de l'analyse */
+.analysis .left .bottom .box .run.running {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.analysis .left .bottom .box .run.running::before {
+    content: '⏳ ';
+    animation: run-pulse 1s ease-in-out infinite;
+}
+
+@keyframes run-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* Indicateur "Analyse en cours..." affiché dans le panneau de résultats */
+.analysis-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    height: 100%;
+    min-height: 300px;
+    color: #4a5568;
+}
+
+.analysis-loading-spinner {
+    width: 42px;
+    height: 42px;
+    border: 4px solid #e2e8f0;
+    border-top-color: #48bb78;
+    border-radius: 50%;
+    animation: analysis-spin 0.8s linear infinite;
+}
+
+.analysis-loading-text {
+    font-size: 15px;
+    font-weight: 600;
+    color: #4a5568;
+    letter-spacing: 0.3px;
+}
+
+@keyframes analysis-spin {
+    to { transform: rotate(360deg); }
 }
 
 .analysis .left .bottom .box .new {
@@ -273,6 +321,21 @@
     border-color: transparent;
     transform: translateY(-2px);
     box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+}
+
+/* Session (analyse) courante : couleur distincte pour la différencier des autres */
+.analysis .left .bottom .under .liste-analysis .div div.active {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border-color: transparent;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.25), 0 5px 15px rgba(102, 126, 234, 0.3);
+}
+
+.analysis .left .bottom .under .liste-analysis .div div.active::before {
+    content: '●';
+    margin-right: 6px;
+    font-size: 10px;
+    vertical-align: middle;
 }
 
 /* ===== MODALS - MODERNISÉS ===== */
@@ -470,6 +533,56 @@
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+/* Titre de section avec bouton de copie aligné à droite (pour le reportage) */
+.section-title-with-copy {
+    justify-content: space-between;
+}
+
+/* Bouton générique de copie (tableaux, cartes, sections entières...) */
+.copy-btn {
+    padding: 6px 12px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    color: #4a5568;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.copy-btn:hover {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.25);
+}
+
+.copy-btn:disabled {
+    opacity: 0.85;
+    cursor: default;
+    background: #48bb78;
+    color: white;
+    border-color: #48bb78;
+    transform: none;
+}
+
+/* Le bouton "Copier le tableau" dans l'en-tête sombre d'une table */
+.table-header .copy-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.table-header .copy-btn:hover {
+    background: white;
+    color: #2d3748;
+    border-color: white;
 }
 
 .section-title::before {
@@ -851,6 +964,11 @@
     background: linear-gradient(135deg, #1a202c, #2d3748);
     color: white;
     padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
 .table-name {
@@ -1247,7 +1365,7 @@
         min-height: 350px;
     }
 
-    .analysis .left .top #editor {
+    .analysis .left .top #editor-r {
         min-height: 350px;
     }
 

@@ -9,10 +9,6 @@ from .simple_dataframe import SimpleDataFrame, to_numeric, is_numeric
 class StatsCalculator:
     """
     Calculateur de statistiques descriptives pour SimpleDataFrame.
-    Fournit plus de 100 fonctions statistiques sans dépendances externes.
-    
-    NOTE: Tous les calculs sont implémentés avec des algorithmes numériquement
-    stables et précis en pur Python.
     """
 
     def __init__(self, df: Optional[SimpleDataFrame] = None):
