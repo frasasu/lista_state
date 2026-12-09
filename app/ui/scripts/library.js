@@ -548,4 +548,17 @@ export class LibraryManager {
         this.addMessage('bot', help, 'info');
     }
 
+    addMessage(type, content, style = '') {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chat-message ${type}`;
+        
+        const contentDiv = document.createElement('div');
+        contentDiv.className = `message-content ${style}`;
+        contentDiv.innerHTML = content.replace(/\n/g, '<br>');
+        
+        messageDiv.appendChild(contentDiv);
+        this.chatMessages.appendChild(messageDiv);
+        this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+    }
+
 }
