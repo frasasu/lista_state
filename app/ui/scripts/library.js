@@ -147,4 +147,18 @@ export class LibraryManager {
             this.chatInput.focus();
         }
     }
+
+    setButtonsDisabled(disabled) {
+        const buttons = document.querySelectorAll('.chat-input button, .library-btn');
+        buttons.forEach(btn => {
+            btn.disabled = disabled;
+            if (disabled) {
+                btn.style.opacity = '0.6';
+                btn.style.cursor = 'not-allowed';
+            } else {
+                btn.style.opacity = '1';
+                btn.style.cursor = 'pointer';
+            }
+        });
+    }
 }
