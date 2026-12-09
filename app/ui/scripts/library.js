@@ -566,3 +566,9 @@ export class LibraryManager {
     }
 
 }
+
+// Initialisation
+const libraryManager = new LibraryManager();
+window.libraryManager = libraryManager;
+
+export default libraryManager;
