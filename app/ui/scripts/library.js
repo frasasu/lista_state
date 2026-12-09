@@ -278,5 +278,44 @@ export class LibraryManager {
             this.renderLibraries();
         }
     }
-    
+
+    async cmdList() {
+        this.addMessage('bot', '📦 Chargement des librairies installées...', 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            await this.loadInstalled();
+            
+            const result = await pywebview.api.list_libraries(true);
+            if (result && result.success) {
+                const libraries = result.libraries || [];
+                if (libraries.length === 0) {
+                    this.addMessage('bot', '📭 Aucune librairie installée.', 'info');
+                } else {
+                    let message = `📦 Librairies installées (${libraries.length}):\n`;
+                    for (const lib of libraries) {
+                        const cmds = (lib.commands || []).join(', ');
+                        const funcs = (lib.functions || []).join(', ');
+                        const features = [];
+                        if (cmds) features.push(`cmd:${cmds}`);
+                        if (funcs) features.push(`fn:${funcs}`);
+                        message += `  • ${lib.name} (v${lib.version})`;
+                        if (features.length > 0) {
+                            message += ` - ${features.join(', ')}`;
+                        }
+                        message += '\n';
+                    }
+                    this.addMessage('bot', message, 'info');
+                }
+                this.renderLibraries();
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Échec du chargement'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+        }
+    }
+
 }
