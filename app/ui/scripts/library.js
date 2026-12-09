@@ -318,4 +318,39 @@ export class LibraryManager {
         }
     }
 
+    async cmdSearch(query) {
+        if (!query) {
+            this.addMessage('bot', '❌ Veuillez spécifier un terme de recherche.', 'error');
+            return;
+        }
+        
+        this.addMessage('bot', `🔍 Recherche de "${query}"...`, 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            const result = await pywebview.api.search_libraries(query);
+            if (result && result.success) {
+                const results = result.results || {};
+                const keys = Object.keys(results);
+                if (keys.length === 0) {
+                    this.addMessage('bot', `🔍 Aucun résultat pour "${query}"`, 'info');
+                } else {
+                    let message = `🔍 ${keys.length} résultat(s) pour "${query}":\n`;
+                    for (const [name, entry] of Object.entries(results)) {
+                        const installed = this.installedLibs.includes(name) ? ' ✅ installée' : '';
+                        const version = entry.versions ? entry.versions[entry.versions.length - 1]?.version : entry.version || '?';
+                        message += `  • ${name} (v${version}) - ${entry.description || ''}${installed}\n`;
+                    }
+                    this.addMessage('bot', message, 'info');
+                }
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Échec de la recherche'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+        }
+    }
+
 }
