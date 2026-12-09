@@ -227,4 +227,56 @@ export class LibraryManager {
                 this.addMessage('bot', `❌ Commande inconnue: "${command}". Tapez "help" pour voir les commandes disponibles.`, 'error');
         }
     }
+
+    async cmdInstall(name, options = {}) {
+        if (!name) {
+            this.addMessage('bot', '❌ Veuillez spécifier le nom de la librairie à installer.', 'error');
+            return;
+        }
+        
+        const force = options.force || options.f || false;
+        
+        if (force && this.installedLibs.includes(name)) {
+            this.addMessage('bot', `🔄 Réinstallation forcée de "${name}"...`, 'info');
+        } else {
+            this.addMessage('bot', `📦 Installation de "${name}" en cours...`, 'info');
+        }
+        
+        this.setButtonsDisabled(true);
+        
+        try {
+            // Appeler l'API avec le paramètre force
+            const result = await pywebview.api.install_library(name, force);
+            
+            if (result && result.success) {
+                await this.loadInstalled();
+                this.renderLibraries();
+                this.addMessage('bot', `✅ Librairie "${name}" installée avec succès !`, 'success');
+                
+                if (result.messages && result.messages.length > 0) {
+                    for (const msg of result.messages) {
+                        if (msg.type !== 'info' || !msg.content.includes('📦')) {
+                            this.addMessage('bot', msg.content, msg.type === 'success' ? 'success' : msg.type === 'error' ? 'error' : 'info');
+                        }
+                    }
+                }
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || result?.message || 'Échec de l\'installation'}`, 'error');
+                if (result?.messages) {
+                    for (const msg of result.messages) {
+                        if (msg.type === 'error' || msg.type === 'warning') {
+                            this.addMessage('bot', msg.content, msg.type);
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur lors de l'installation: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+            await this.loadInstalled();
+            this.renderLibraries();
+        }
+    }
+    
 }
