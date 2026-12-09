@@ -33,5 +33,19 @@ export class LibraryManager {
         this.renderLibraries();
         this.updateLibCount();
     }
-}
+
+    async loadRegistry() {
+        try {
+            const result = await pywebview.api.get_registry();
+            if (result && !result.error) {
+                this.registry = result;
+            } else {
+                this.registry = {};
+                this.addMessage('system', '⚠️ Impossible de charger le registre.');
+            }
+        } catch (error) {
+            this.registry = {};
+            this.addMessage('system', `⚠️ Erreur de connexion au registre: ${error.message}`);
+        }
+    }
 }
