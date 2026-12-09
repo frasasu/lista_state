@@ -115,4 +115,11 @@ export class LibraryManager {
         
         this.librariesGrid.innerHTML = html;
     }
+
+    updateLibCount() {
+        if (this.libCount) {
+            const count = Object.keys(this.registry || {}).length;
+            this.libCount.textContent = `${count} librairies disponibles`;
+        }
+    }
 }
