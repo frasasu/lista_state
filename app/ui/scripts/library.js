@@ -561,4 +561,8 @@ export class LibraryManager {
         this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
     }
 
+    async showLibInfo(name) {
+        await this.cmdInfo(name);
+    }
+
 }
