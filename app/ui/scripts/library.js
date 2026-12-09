@@ -353,4 +353,52 @@ export class LibraryManager {
         }
     }
 
+    async cmdInfo(name) {
+        if (!name) {
+            this.addMessage('bot', '❌ Veuillez spécifier le nom de la librairie.', 'error');
+            return;
+        }
+        
+        this.addMessage('bot', `📚 Récupération des informations pour "${name}"...`, 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            await this.loadInstalled();
+            
+            const result = await pywebview.api.get_library_info(name);
+            if (result && result.success) {
+                const lib = result.info || {};
+                const isInstalled = this.installedLibs.includes(name);
+                
+                let message = `📚 **${lib.display_name || name}**\n`;
+                message += `  Version: ${lib.version || '?'}\n`;
+                if (lib.author) message += `  Auteur: ${lib.author}\n`;
+                if (lib.license) message += `  Licence: ${lib.license}\n`;
+                if (lib.description) message += `  Description: ${lib.description}\n`;
+                if (lib.min_lista_version) message += `  Version Lista minimum: ${lib.min_lista_version}\n`;
+                if (lib.homepage) message += `  Site: ${lib.homepage}\n`;
+                message += `  Statut: ${isInstalled ? '✅ Installée' : '❌ Non installée'}\n`;
+                if (lib.dsl_functions && lib.dsl_functions.length > 0) {
+                    message += `  Fonctions (${lib.dsl_functions.length}): ${lib.dsl_functions.join(', ')}\n`;
+                }
+                if (lib.dsl_commands && lib.dsl_commands.length > 0) {
+                    message += `  Commandes (${lib.dsl_commands.length}): ${lib.dsl_commands.join(', ')}\n`;
+                }
+                if (lib.keywords && lib.keywords.length > 0) {
+                    message += `  Mots-clés: ${lib.keywords.join(', ')}\n`;
+                }
+                if (lib.usage) {
+                    message += `  Usage: ${lib.usage}\n`;
+                }
+                this.addMessage('bot', message, 'info');
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Informations non trouvées'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+        }
+    }
+
 }
