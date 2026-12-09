@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="styles/index.css">
     <link rel="stylesheet" href="styles/analysis.css">
+    <link rel="stylesheet" href="styles/result.css">
+    <link rel="stylesheet" href="styles/library.css">
     <title>Lista State</title>
 </head>
 <body>
@@ -12,12 +14,14 @@
     <div class="side-left">
         <div class="title">Lista State</div>
         <div class="nav-item active" onclick="dataManager.switchTab('editor')">Data Editor</div>
-        <div class="nav-item " onclick="dataManager.switchTab('session')">Data Analysis</div>
-        <div class="nav-item " onclick="dataManager.switchTab('analysis')">Session</div>
-        <div  class="spacer"></div>
-        <div class="nav-item " onclick="dataManager.switchTab('settings')">Settings</div>
+        <div class="nav-item" onclick="dataManager.switchTab('session')">Data Analysis</div>
+        <div class="nav-item" id="resultTab" onclick="dataManager.switchTab('result')" style="display:none;">📊 Result</div>
+        <div class="nav-item" id="libraryTab" onclick="dataManager.switchTab('library')">📚 Library</div>
+        <div class="nav-item" onclick="dataManager.switchTab('analysis')">Session</div>
+        <div class="spacer"></div>
+        <div class="nav-item" onclick="dataManager.switchTab('settings')">Settings</div>
     </div>
-    <div  class="side-center">
+    <div class="side-center">
         <div id="editor" class="tab active">
             <div class="session-title">
                 <div id="session-tile-data" class="session-tile-data">New session</div>
@@ -31,6 +35,7 @@
                 <div class="delete-table" onclick="dataManager.openModalDeleteTable()">Delete table</div>
             </div>
         </div>
+        
         <div id="analysis" class="tab">
             <div class="session-title">
                 <div id="session-tile-data" class="session-tile-data">New session</div>
@@ -41,7 +46,7 @@
                     <div class="form-btn-create-session">
                         <div class="form-group-create-session">
                             <label>Create new session</label>
-                            <input type="checkbox"  id="new_session">
+                            <input type="checkbox" id="new_session">
                         </div>
                         <div class="form-group-create-session">
                             <label>Import session</label>
@@ -54,6 +59,26 @@
                 <div class="div_for_new_session" id="div_for_new_session">Choose an option</div>
             </div>
         </div>
+        
+        <!-- ONGLET RESULT -->
+        <div id="result" class="tab">
+            <div class="result-container">
+                <div class="result-header">
+                    <div class="result-title">📊 Résultats d'analyse</div>
+                    <div class="result-selector">
+                        <label for="resultAnalysisSelect">Analyse:</label>
+                        <select id="resultAnalysisSelect">
+                            <option value="">-- Sélectionner une analyse --</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="result-content" id="resultContent">
+                    <div class="no-results">Aucun résultat à afficher</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ONGLET SESSION -->
         <div id="session" class="tab">
             <div class="session-title">
                 <div id="session-tile-data" class="session-tile-data">New session</div>
@@ -75,92 +100,134 @@
                             <div class="delete">Delete</div>
                         </div>
                         <div class="under">
-                            <div class="title" >List of analyses</div>
+                            <div class="title">List of analyses</div>
                             <div class="liste-analysis"></div>
                         </div>
                     </div>
                 </div>
-                <div class="right"></div>
             </div>
         </div>
-    <div id="settings" class="tab">
-    <div class="session-title">
-        <div class="session-tile-data">Settings</div>
-    </div>
-    <div class="settings-container">
-        <div class="settings-content">
-            <h2>Settings</h2>
-            <div class="settings-group">
-                <div class="settings-item">
-                    <label for="app-theme">App theme</label>
-                    <select id="app-theme">
-                        <option value="light">Clear</option>
-                        <option value="dark">Dark</option>
-                        <option value="system">System</option>
-                    </select>
+        
+        <!-- ONGLET LIBRARY -->
+        <div id="library" class="tab">
+            <div class="library-container">
+                <div class="library-header">
+                    <div class="library-title">📚 Gestion des Librairies</div>
+                    <div class="library-actions">
+                        <button class="library-btn refresh" onclick="libraryManager.refresh()">🔄 Rafraîchir</button>
+                        <button class="library-btn help" onclick="libraryManager.showHelp()">❓ Aide</button>
+                    </div>
                 </div>
-                <div class="settings-item">
-                    <label for="editor-font-size">Font-size of editor</label>
-                    <input type="number" id="editor-font-size" min="10" max="24" value="14">
-                </div>
-            </div>
-
-            <h2>Documentation</h2>
-            <div class="doc-section">
-                <div class="doc-block">
-                    <div class="doc-block-title">📊 About Lista State</div>
-                    <p>
-                        Lista State is a data analysis software created by students from the Institute of Applied Statistics at the University of Burundi. 
-                        It acts as a digital lab for data: you can import a dataset, explore it, calculate statistical metrics, 
-                        and generate visualizations — all driven by a simple Domain-Specific Language (DSL) named Lista
-                        that requires no advanced coding skills.
-                    </p>
-                </div>
-
-                <div class="doc-block">
-                    <div class="doc-block-title">✨ Key features</div>
-                    <ul class="doc-feature-list">
-                        <li>🧩 Intuitive DSL Lista — <code>Load</code>, <code>Transform</code>, <code>Analyze</code></li>
-                        <li>📂 Multi-format Import — CSV, Excel</li>
-                        <li>🔧Table Manipulation — filter, select, join, group, and create features</li>
-                        <li>📈 Statistics — means, correlations, t-tests, ANOVA, and more</li>
-                        <li>💾 Portable Sessions — tables, analyses, and settings in a single file <code>.lst</code></li>
-                        <li>🎨 Modern Interface — Light/Dark Themes</li>
-                    </ul>
-                </div>
-
-                <div class="doc-block">
-                    <div class="doc-block-title">🚀 Quick Start</div>
-                    <ol class="doc-steps">
-                        <li>Clone the Repository : <code>git clone https://github.com/frasasu/lista_state.git</code></li>
-                        <li>Open the folder app <code>cd app</code></li>
-                        <li>Launch the Application : <code>python main.py</code></li>
-                        <li>Open the Tab <strong>Data Analysis</strong>, tap <code>Load demo as data</code> then click on <strong>Run</strong></li>
-                    </ol>
-                </div>
-
-                <div class="doc-block">
-                    <div class="doc-block-title">⌨️ Keyboard Shortcuts</div>
-                    <table class="shortcuts-table">
-                        <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Save the Session</td></tr>
-                        <tr><td><kbd>Ctrl</kbd> + <kbd>T</kbd></td><td>Save the Current Table</td></tr>
-                        <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Delete the Current Analysis</td></tr>
-                        <tr><td><kbd>Échap</kbd></td><td>Close a Modal Window / Exit Full Screen</td></tr>
-                    </table>
-                </div>
-
-                <div class="doc-footer">
-                    <span>Lista State</span> · <span>v1.0.0</span> · <span>Licence GPL-3.0</span> · <span>Student Project — University of Burundi</span>
+                
+                <div class="library-body">
+                    <!-- Zone de chat pour les commandes -->
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="chat-message system">
+                                <div class="message-content">
+                                    💬 Bienvenue dans le gestionnaire de librairies Lista State!
+                                    <br>Vous pouvez utiliser les commandes suivantes:
+                                    <br>• <code>install &lt;nom&gt;</code> - Installer une librairie
+                                    <br>• <code>list</code> - Lister les librairies installées
+                                    <br>• <code>search &lt;terme&gt;</code> - Rechercher des librairies
+                                    <br>• <code>info &lt;nom&gt;</code> - Voir les détails d'une librairie
+                                    <br>• <code>remove &lt;nom&gt;</code> - Désinstaller une librairie
+                                    <br>• <code>update &lt;nom&gt;</code> - Mettre à jour une librairie
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chat-input">
+                            <input type="text" id="chatInput" placeholder="Entrez une commande (ex: install test_lib)">
+                            <button onclick="libraryManager.executeCommand()">▶ Exécuter</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Zone de résultats des librairies -->
+                    <div class="libraries-container">
+                        <div class="libraries-header">
+                            <span>📦 Librairies disponibles</span>
+                            <span class="lib-count" id="libCount">0 librairies</span>
+                        </div>
+                        <div class="libraries-grid" id="librariesGrid">
+                            <div class="loading-message">Chargement des librairies...</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-    <div class="settings-actions">
-        <button class="settings-btn primary" onclick="settingsManager.saveSettings()">Save</button>
-        <button class="settings-btn" onclick="settingsManager.resetSettings()">Reset</button>
+        
+        <!-- ONGLET SETTINGS -->
+        <div id="settings" class="tab">
+            <div class="session-title">
+                <div class="session-tile-data">Settings</div>
+            </div>
+            <div class="settings-container">
+                <div class="settings-content">
+                    <h2>Settings</h2>
+                    <div class="settings-group">
+                        <div class="settings-item">
+                            <label for="app-theme">App theme</label>
+                            <select id="app-theme">
+                                <option value="light">Clear</option>
+                                <option value="dark">Dark</option>
+                                <option value="system">System</option>
+                            </select>
+                        </div>
+                        <div class="settings-item">
+                            <label for="editor-font-size">Font-size of editor</label>
+                            <input type="number" id="editor-font-size" min="10" max="24" value="14">
+                        </div>
+                    </div>
+                    <h2>Documentation</h2>
+                    <div class="doc-section">
+                        <div class="doc-block">
+                            <div class="doc-block-title">📊 About Lista State</div>
+                            <p>Lista State is a data analysis software created by students from the Institute of Applied Statistics at the University of Burundi. It acts as a digital lab for data: you can import a dataset, explore it, calculate statistical metrics, and generate visualizations — all driven by a simple Domain-Specific Language (DSL) named Lista that requires no advanced coding skills.</p>
+                        </div>
+                        <div class="doc-block">
+                            <div class="doc-block-title">✨ Key features</div>
+                            <ul class="doc-feature-list">
+                                <li>🧩 Intuitive DSL Lista — <code>Load</code>, <code>Transform</code>, <code>Analyze</code></li>
+                                <li>📂 Multi-format Import — CSV, Excel</li>
+                                <li>🔧Table Manipulation — filter, select, join, group, and create features</li>
+                                <li>📈 Statistics — means, correlations, t-tests, ANOVA, and more</li>
+                                <li>💾 Portable Sessions — tables, analyses, and settings in a single file <code>.lst</code></li>
+                                <li>🎨 Modern Interface — Light/Dark Themes</li>
+                            </ul>
+                        </div>
+                        <div class="doc-block">
+                            <div class="doc-block-title">🚀 Quick Start</div>
+                            <ol class="doc-steps">
+                                <li>Clone the Repository : <code>git clone https://github.com/frasasu/lista_state.git</code></li>
+                                <li>Open the folder app <code>cd app</code></li>
+                                <li>Launch the Application : <code>python main.py</code></li>
+                                <li>Open the Tab <strong>Data Analysis</strong>, tap <code>Load demo as data</code> then click on <strong>Run</strong></li>
+                            </ol>
+                        </div>
+                        <div class="doc-block">
+                            <div class="doc-block-title">⌨️ Keyboard Shortcuts</div>
+                            <table class="shortcuts-table">
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Save the Session</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>T</kbd></td><td>Save the Current Table</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Delete the Current Analysis</td></tr>
+                                <tr><td><kbd>Échap</kbd></td><td>Close a Modal Window / Exit Full Screen</td></tr>
+                            </table>
+                        </div>
+                        <div class="doc-footer">
+                            <span>Lista State</span> · <span>v1.0.0</span> · <span>Licence GPL-3.0</span> · <span>Student Project — University of Burundi</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button class="settings-btn primary" onclick="settingsManager.saveSettings()">Save</button>
+                <button class="settings-btn" onclick="settingsManager.resetSettings()">Reset</button>
+            </div>
+        </div>
     </div>
 </div>
-</div>
+
+<!-- Modals existants -->
 <div id="modal_table_utils" class="modal_table_utils">
     <div class="modal-content">
         <div class="title"></div>
@@ -176,6 +243,7 @@
         </div>
     </div>
 </div>
+
 <div id="modal_add_row" class="modal_add_row">
     <div class="modal-content">
         <div class="title">Add row to Table</div>
@@ -186,6 +254,7 @@
         </div>
     </div>
 </div>
+
 <div id="modal_add_column" class="modal_add_column">
     <div class="modal_content">
         <div class="title">Add column</div>
@@ -197,17 +266,19 @@
         <div class="cancel">Cancel</div>
     </div>
 </div>
+
 <div id="modal_delete_column" class="modal_delete_column">
     <div class="modal_content">
         <div class="title">Delete column</div>
         <div class="form">
-            <label>Name of  column to delete:</label>
+            <label>Name of column to delete:</label>
             <input type="text" id="name_column_delete" class="name_column_delete">
         </div>
         <div class="delete_column">Delete column</div>
         <div class="cancel">Cancel</div>
     </div>
 </div>
+
 <div id="modal-add-table" class="modal-add-table">
     <div class="modal-content">
         <div class="title">Add table</div>
@@ -236,6 +307,7 @@
         </div>
     </div>
 </div>
+
 <div id="modal-delete-table" class="modal-delete-table">
     <div class="modal-content">
         <div class="title">Delete table</div>
@@ -247,6 +319,7 @@
         <div class="cancel">Cancel</div>
     </div>
 </div>
+
 <div id="modal-new-analysis" class="modal-new-analysis">
     <div class="modal-content">
         <div class="title">New file of analysis</div>
@@ -259,6 +332,7 @@
         </div>
     </div>
 </div>
+
 <div id="modal-delete-analysis" class="modal-delete-analysis">
     <div class="modal-content">
         <div class="title">Delete a file of analysis</div>
@@ -271,7 +345,10 @@
         </div>
     </div>
 </div>
- <script type="module" src="scripts/index.js"></script>
+
+<!-- Scripts -->
+<script type="module" src="scripts/index.js"></script>
 <script type="module" src="scripts/analysis.js"></script>
+<script type="module" src="scripts/library.js"></script>
 </body>
 </html>

@@ -1,16 +1,13 @@
-
 import { DataCore } from "./DataCore.js";
 
 const DEFAULT_SETTINGS = {
     theme: 'dark',
     editorFontSize: 14
 };
-
 class SettingsManager {
     constructor() {
         this.core = DataCore;
     }
-
     init() {
         this.loadSettingsToUI();
         this.setupEventListeners();
@@ -19,7 +16,7 @@ class SettingsManager {
 
     /** Retourne toujours un objet de settings complet (fusion avec les valeurs par défaut). */
     getSettings() {
-        return { ...DEFAULT_SETTINGS, ...(this.core.payload.settings || {}) };
+        return {...DEFAULT_SETTINGS, ...(this.core.payload.settings || {}) };
     }
 
     loadSettingsToUI() {
@@ -55,11 +52,10 @@ class SettingsManager {
             this.showNotification('Erreur lors de la sauvegarde', 'error');
         }
     }
-
     async resetSettings() {
         if (!confirm('Réinitialiser les paramètres ?')) return;
 
-        this.core.payload.settings = { ...DEFAULT_SETTINGS };
+        this.core.payload.settings = {...DEFAULT_SETTINGS };
         this.loadSettingsToUI();
         this.applySettings();
 
@@ -74,7 +70,6 @@ class SettingsManager {
             this.showNotification('Erreur lors de la réinitialisation', 'error');
         }
     }
-
     applySettings() {
         this.applyTheme();
         this.applyEditorFontSize();
@@ -83,7 +78,6 @@ class SettingsManager {
             detail: this.getSettings()
         }));
     }
-
     applyTheme() {
         const settings = this.getSettings();
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -91,7 +85,6 @@ class SettingsManager {
 
         document.body.classList.toggle('dark-theme', isDark);
     }
-
     applyEditorFontSize() {
         const editor = document.getElementById('editor-r');
         if (!editor) return;
@@ -99,7 +92,6 @@ class SettingsManager {
         const settings = this.getSettings();
         editor.style.fontSize = `${settings.editorFontSize}px`;
     }
-
     showNotification(message, type = 'info') {
         const notification = document.createElement('div');
         notification.className = `notification ${type}`;
