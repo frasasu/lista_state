@@ -1,6 +1,7 @@
+"""Moteur central du système de librairies Lista State 
+son rôle est de servir de pont entre le lexer/parser/executor et les librairies installées
 """
 app/core/lib_engine.py
-======================
 Moteur central du système de librairies Lista State.
 
 Rôle : pont entre le lexer/parser/executor et les librairies installées.
@@ -24,6 +25,9 @@ import traceback
 from typing import Optional
 
 
+def get_base_path():
+    """
+    Retourne le chemin de base selon l'environnement d'exécution.
 # ============================================================
 # Gestion des chemins (identique à liblista.py)
 # ============================================================
@@ -46,6 +50,9 @@ def get_appdata_path():
     Utilisé en mode compilé pour éviter les problèmes de permissions.
     """
     if sys.platform == 'win32':
+        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
+        return os.path.join(appdata, 'ListaState')
+    else:
         # Windows: %APPDATA%/ListaState
         appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
         return os.path.join(appdata, 'ListaState')
@@ -63,6 +70,15 @@ def _get_base_dir():
     base = get_base_path()
     
     if getattr(sys, 'frozen', False):
+        appdata = get_appdata_path()
+        exe_dir = os.path.dirname(sys.executable) if hasattr(sys, 'executable') else base
+
+        if os.access(exe_dir, os.W_OK):
+            return exe_dir
+        else:
+            os.makedirs(appdata, exist_ok=True)
+            return appdata
+    else:
         # En mode compilé, on utilise AppData pour les données utilisateur
         appdata = get_appdata_path()
         
@@ -88,6 +104,15 @@ def _find_libs_dir():
         os.path.join(base, 'libs'),
         os.path.join(os.getcwd(), 'libs'),
     ]
+    
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'libs'))
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'libs'))
+        appdata = get_appdata_path()
+        candidates.append(os.path.join(appdata, 'libs'))
     
     # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
     if getattr(sys, 'frozen', False):
@@ -124,6 +149,8 @@ def _find_libs_dir():
             os.makedirs(default, exist_ok=True)
             return default
 
+LIBS_DIR = _find_libs_dir()
+
 
 # ============================================================
 # Constantes
@@ -147,6 +174,12 @@ class LibEngine:
         return cls._instance
 
     def __init__(self):
+        self._loaded: dict[str, dict] = {}
+        self._active_functions: dict[str, callable] = {}
+        self._active_commands: dict[str, callable] = {}
+        self._active_libs: set[str] = set()
+        self._load_errors: dict[str, str] = {}
+
         # Toutes les libs connues (chargées en mémoire, pas encore activées)
         self._loaded: dict[str, dict] = {}
         # Fonctions DSL actives pour la session courante
@@ -200,6 +233,8 @@ class LibEngine:
             self._loaded[name] = {
                 'manifest': manifest,
                 'module': module,
+                'functions': module.DSL_FUNCTIONS,  
+                'commands': module.DSL_COMMANDS,    
                 'functions': module.DSL_FUNCTIONS,  # dict {NOM: callable}
                 'commands': module.DSL_COMMANDS,    # dict {NOM: callable}
                 'path': path,
@@ -222,6 +257,7 @@ class LibEngine:
         sys.modules[f'lista_lib_{name}'] = module
         spec.loader.exec_module(module)
         return module
+    
 
     # ------------------------------------------------------------------
     # Activation / désactivation (pour une session DSL)
@@ -245,6 +281,47 @@ class LibEngine:
         self._active_commands.update(lib['commands'])
         self._active_libs.add(name)
         return lib['manifest']
+    
+    def reset_session(self):
+            """Appelé avant chaque nouvelle exécution DSL pour repartir propre."""
+            self._active_functions.clear()
+            self._active_commands.clear()
+            self._active_libs.clear()
+
+    def is_lib_keyword(self, word: str) -> bool:
+            """
+            Le Lexer appelle cette méthode pour savoir si 'word' est
+            une commande de librairie (à tokeniser comme LIB_COMMAND).
+            On vérifie dans TOUTES les libs chargées (pas seulement actives)
+            pour que le parser puisse donner un bon message d'erreur.
+            """
+            for lib in self._loaded.values():
+                if word in lib['commands']:
+                    return True
+            return False
+    
+    def is_lib_function(self, word: str) -> bool:
+            """
+            Le Lexer appelle cette méthode pour savoir si 'word' est
+            une fonction de librairie (à tokeniser comme LIB_FUNCTION).
+            On vérifie dans TOUTES les libs chargées.
+            """
+            for lib in self._loaded.values():
+                if word in lib['functions']:
+                    return True
+            return False
+    
+    def get_lib_for_keyword(self, word: str) -> Optional[str]:
+            """
+            Retourne le nom de la librairie qui contient ce mot-clé (commande ou fonction).
+            """
+            for lib_name, lib in self._loaded.items():
+                if word in lib['commands'] or word in lib['functions']:
+                    return lib_name
+            return None
+    def get_function(self, name: str):
+            return self._active_functions.get(name)
+    
 
     def reset_session(self):
         """Appelé avant chaque nouvelle exécution DSL pour repartir propre."""
@@ -304,6 +381,19 @@ class LibEngine:
     def has_command(self, name: str) -> bool:
         return name in self._active_commands
 
+    def list_available(self) -> list[dict]:
+            result = []
+            for name, lib in self._loaded.items():
+                m = lib['manifest']
+                result.append({
+                    'name': name,
+                    'version': m.get('version', '?'),
+                    'description': m.get('description', ''),
+                    'functions': list(lib['functions'].keys()),
+                    'commands': list(lib['commands'].keys()),
+                    'active': name in self._active_libs,
+                })
+            return result
     # ------------------------------------------------------------------
     # Introspection
     # ------------------------------------------------------------------
@@ -348,6 +438,7 @@ class LibEngine:
             keywords['commands'].extend(lib['commands'].keys())
             keywords['functions'].extend(lib['functions'].keys())
         return keywords
+
     
     def get_lib_path(self, name: str) -> Optional[str]:
         """
@@ -357,6 +448,12 @@ class LibEngine:
             return self._loaded[name]['path']
         return None
 
+    
+class LibNotFoundError(Exception): #pour la gestion des erreurs lors de l'activation d'une librairie non installée
+    pass
+
+def get_engine() -> LibEngine:
+    return LibEngine.instance()
 
 class LibNotFoundError(Exception):
     pass

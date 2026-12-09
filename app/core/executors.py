@@ -6,7 +6,7 @@ from typing import Dict, Any, List, Optional, Union
 from .simple_dataframe import SimpleDataFrame, to_numeric, is_numeric, ensure_list_length
 from .stats_calculator import StatsCalculator
 from .vis import Visualizer
-
+from .lib_engine import get_engine, LibNotFoundError
 
 def convert_to_json_serializable(obj):
     """Convertit les types spéciaux en types Python standards pour JSON"""
@@ -39,11 +39,9 @@ class Evaluator:
         self.variables: Dict[str, Any] = {}
         self.output_messages: List[Dict[str, Any]] = []
         self.current_line = 0
-
-        # Initialiser les nouveaux modules
         self.stats = StatsCalculator()
         self.viz = Visualizer()
-
+        self.lib_engine = get_engine()
         self._refresh_tables()
 
     def _convert_dict_to_json_serializable(self, d: Any) -> Any:
@@ -58,27 +56,27 @@ class Evaluator:
         result = []
         for v in values:
             if v is None:
-                result.append(None)  # Préserver None pour valeurs manquantes
+                result.append(None)
             elif isinstance(v, (int, float)):
                 result.append(v)
             elif isinstance(v, str):
                 v_stripped = v.strip()
                 if v_stripped in ["", '.']:
-                    result.append(None)  # Chaîne vide intentionnelle
+                    result.append(None) 
                 else:
                     try:
-                        # Essayer de convertir en nombre
+                       
                         if v_stripped.replace('.', '').replace('-', '').replace('e', '').replace('E', '').isdigit():
                             if '.' in v_stripped or 'e' in v_stripped.lower() or 'E' in v_stripped:
                                 result.append(float(v_stripped))
                             else:
                                 result.append(int(v_stripped))
                         else:
-                            result.append(v_stripped)  # Garder comme chaîne
+                            result.append(v_stripped)  
                     except (ValueError, TypeError):
-                        result.append(v_stripped)  # Garder comme chaîne
+                        result.append(v_stripped)  
             else:
-                result.append(v)  # Autres types (bool, etc.)
+                result.append(v)  
         return result
 
     def _convert_dataframe_columns(self, df: SimpleDataFrame) -> SimpleDataFrame:
@@ -117,6 +115,9 @@ class Evaluator:
     def evaluate(self, ast: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Point d'entrée principal : évalue un programme complet"""
         self.output_messages = []
+
+        # Réinitialiser les librairies entre 2 runs 
+        self.lib_engine.reset_session()
 
         try:
             if ast.get("type") != "dsl_program":
@@ -163,8 +164,205 @@ class Evaluator:
             self.evaluate_summary(command)
         elif cmd_type == "clean":
             self.evaluate_clean(command)
+        elif cmd_type == "use":
+            self.evaluate_use(command)
+        elif cmd_type == "lib_command":
+            self.evaluate_lib_command(command)
         else:
             self.add_output("error", f"Type de commande inconnu: {cmd_type}", self.current_line)
+
+    def evaluate_use(self,command:Dict[str,Any]):
+        """Evalue une commande USE"""
+
+        lib_name=command.get("lib_name")
+        self.add_output("info",f"activation de la librairie '{lib_name}'...",self.current_line)
+        
+        try:
+            manifest=self.lib_engine.activate(lib_name)
+            self.add_output("success", 
+                            f"✓ Librairie '{lib_name}' v{manifest.get('version', '?')} activée", 
+                            self.current_line)
+
+            loaded = self.lib_engine._loaded.get(lib_name, {})
+            functions = list(loaded.get('functions', {}).keys())
+            commands = list(loaded.get('commands', {}).keys())
+
+            if functions:
+                self.add_output("info", f"Fonctions disponibles: {', '.join(functions)}", self.current_line)
+            if commands:
+                self.add_output("info", f"Commandes disponibles: {', '.join(commands)}", self.current_line)
+                
+        except LibNotFoundError as e:
+            self.add_output("error", str(e), self.current_line)
+
+    def evaluate_lib_command(self, command: Dict[str, Any]):
+            """
+            Evalue une commande de librairie
+            Ex: TestNorm data [salaire, age] with alpha=0.05
+            """
+            cmd_name = command.get("command")
+            source = command.get("source")
+            columns = command.get("columns", [])
+            kwargs = command.get("kwargs", {})
+            alias = command.get("alias")
+
+            self.add_output("info", f"Exécution de la commande '{cmd_name}' sur '{source}'...", self.current_line)
+
+            cmd_fn = self.lib_engine.get_command(cmd_name)
+            if cmd_fn is None:
+                self.add_output("error", 
+                    f"Commande '{cmd_name}' inconnue ou librairie non activée.\n"
+                    f"Ajoutez 'Use <nom_lib>' avant cette commande.\n"
+                    f"Librairies actives : {self.lib_engine._active_libs}", 
+                    self.current_line)
+                return
+
+            df = None
+            if source in self.transformed_tables:
+                df = self.transformed_tables[source]
+            elif source in self.current_tables:
+                df = self.current_tables[source]
+            elif source in self.variables:
+                df = self.variables[source]
+            else:
+                self.add_output("error", f"Table '{source}' introuvable. Chargez-la avec Load d'abord.", self.current_line)
+                return
+            try:
+                result=cmd_fn(
+                    df=df,
+                    columns=columns,
+                    **kwargs
+                )
+
+                if alias:
+                    if isinstance(result,SimpleDataFrame):
+                        self.transformed_tables[alias]=result
+                        self.current_tables[alias]=result
+                        self.add_output("success", f"Résultat de '{cmd_name}' stocké dans la table '{alias}'", self.current_line)
+                    else:
+                        self.variables[alias]=result
+                        self.add_output("success", f"Résultat de '{cmd_name}' stocké dans la variable '{alias}'", self.current_line)
+
+                lib_result={
+                    "command": cmd_name,
+                    "source": source,
+                    "columns": columns,
+                    "kwargs": kwargs,
+                    "alias": alias,
+                    "result_type": "dataframe" if isinstance(result,SimpleDataFrame) else "value",
+                
+                }
+
+                if isinstance(result,SimpleDataFrame):
+                    preview=result.head(10).to_dict(orient='records')
+                    preview=self._convert_dict_to_json_serializable(preview)
+                    lib_result["preview"]=preview
+                    lib_result["shape"]=list(result.shape)
+                    lib_result["column_list"]=result.columns
+                    lib_result["types"]=[str(type(result[col][0]).__name__) if result[col] and len(result[col])>0 and result[col][0] is not None else 'None' for col in result.columns]
+
+                    if hasattr(result,"_attrs") and result._attrs:  
+                        lib_result["attributes"]=result._attrs
+
+                    self.add_output("lib_command", lib_result)
+
+                    self.add_output("table", {
+                        "name": alias or f"{cmd_name}_result",
+                        "source": source,
+                        "columns": result.columns,
+                        "types": lib_result["types"],
+                        "preview": preview,
+                        "shape": list(result.shape),
+                        "row_count": result.shape[0],
+                        "col_count": result.shape[1]
+                    })
+
+                else:
+                    lib_result["result"]=convert_to_json_serializable(result)
+                    self.add_output("lib_command", lib_result)  
+
+            except TypeError as e:
+                self.add_output("error",f"Mouvais argument pour la commande '{cmd_name}': {str(e)}",self.current_line)
+            except Exception as e:
+                self.add_output("error",{
+                    "message":str(e),
+                    "traceback":traceback.format_exc()
+                },self.current_line)
+
+    def _eval_function(self,func_name: str, args: list, kwargs: dict, context:dict):
+        """
+        Evalue une fonction,avec fallback vers les librairies pour les fonctions inconnues.
+        """
+
+        if func_name == "SUM":
+            return sum(args[0]) if args else 0
+        elif func_name == "AVG" or func_name == "MEAN":
+            return sum(args[0])/len(args[0]) if args and args[0] else 0
+        elif func_name == "COUNT":
+            return len(args[0]) if args else 0
+        elif func_name =="MIN":
+            return min(args[0]) if args else None
+        elif func_name =="MAX":
+            return max(args[0]) if args else None
+        elif func_name== "STD":
+            if args and len(args[0]) > 1 :
+                mean = sum(args[0])/len(args[0])
+                variance = sum((x-mean)**2 for x in args[0])/(len(args[0]) - 1)  
+                return math.sqrt(variance)
+            return 0
+        elif func_name=="VAR":
+            if args and len(args[0]) > 1:
+                mean = sum(args[0]) / len(args[0])
+                return sum((x - mean) ** 2 for x in args[0]) / (len(args[0]) - 1)
+            return 0
+        elif func_name == "CORR":
+            if len(args) >= 2:
+                x, y = args[0], args[1]
+                if len(x) > 1 and len(y) > 1:
+                    mean_x = sum(x) / len(x)
+                    mean_y = sum(y) / len(y)
+                    num = sum((xi - mean_x) * (yi - mean_y) for xi, yi in zip(x, y))
+                    den_x = math.sqrt(sum((xi - mean_x) ** 2 for xi in x))
+                    den_y = math.sqrt(sum((yi - mean_y) ** 2 for yi in y))
+                    if den_x * den_y != 0:
+                        return num / (den_x * den_y)
+            return 0
+        elif func_name=="LOG":
+            return [math.log(v) if v > 0 else float('-inf') for v in args[0]] if args else []
+        elif func_name=="EXP":
+            return [math.exp(v) for v in args[0]] if args else []
+        elif func_name =="SQRT":
+            return [math.sqrt(v) if v >= 0 else float('nan') for v in args[0]] if args else []
+        elif func_name == "ABS":
+            return [abs(v) for v in args[0]] if args else []
+        elif func_name == "ROUND":
+            decimals = args[1] if len(args) > 1 else 0
+            return [round(v, decimals) for v in args[0]] if args else []
+
+        lib_fn = self.lib_engine.get_function(func_name)
+        if lib_fn is not None:
+            try:
+                return lib_fn(*args, **kwargs)
+            except Exception as e:
+                raise ValueError(
+                    f"Erreur dans la fonction '{func_name}' (lib) : {e}"
+                ) from e
+
+        return None
+
+    def _get_native_functions(self) -> set:
+        """Retourne l'ensemble des noms de fonctions natives."""
+        return {
+            'SUM', 'AVG', 'MEAN', 'MEDIAN', 'MODE', 'COUNT', 'MIN', 'MAX',
+            'STD', 'VAR', 'SKEW', 'KURT', 'QUANTILE', 'PERCENTILE', 'CORR',
+            'COV', 'CROSSTAB', 'FREQ', 'TOP', 'ENTROPY', 'RANK', 'ROW_NUMBER',
+            'LOG', 'EXP', 'SQRT', 'ABS', 'ROUND', 'FLOOR', 'CEIL',
+            'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'POWER', 'MOD',
+            'T_TEST', 'T_TEST_INDEPENDENT', 'ANOVA', 'CHI2', 'MANN_WHITNEY',
+            'KRUSKAL', 'KS_TEST', 'ADF_TEST', 'KPSS_TEST', 'ACF', 'PACF',
+            'DECOMPOSE', 'CUSUM', 'SEASONAL_STRENGTH', 'TREND', 'EXPONENTIAL_SMOOTHING'
+        }
+    
 
     # ========== COMMANDE LOAD ==========
 
@@ -236,8 +434,6 @@ class Evaluator:
         for operation in contents:
             op_type = operation.get("type")
             operations_applied.append(op_type)
-
-            # Opérations existantes
             if op_type == "select":
                 df = self.apply_select(df, operation)
             elif op_type == "drop":
@@ -375,7 +571,6 @@ class Evaluator:
         group_by_cols = df._attrs.get('group_by_columns', [])
 
         if not group_by_cols:
-            # Agrégation globale
             result_dict = {}
             for agg_item in aggregations:
                 name = agg_item.get("name")
@@ -389,8 +584,6 @@ class Evaluator:
                     result_dict[name] = value
 
             return SimpleDataFrame({k: [v] for k, v in result_dict.items()})
-
-        # Agrégation par groupe
         groups = {}
 
         for i in range(len(df)):
@@ -490,7 +683,6 @@ class Evaluator:
         method = params.get("method")
         columns = params.get("columns")
 
-        # Convertir la méthode en minuscules si c'est une chaîne
         if method and isinstance(method, str):
             method = method.lower()
 
@@ -602,7 +794,6 @@ class Evaluator:
             elif op_type == "label_encode":
                 result_df = self.apply_label_encode(result_df, operation)
 
-        # Sauvegarder le résultat
         alias = f"{target}_cleaned"
         self.transformed_tables[alias] = result_df.copy()
         self.current_tables[alias] = result_df.copy()
@@ -686,7 +877,6 @@ class Evaluator:
                 if isinstance(arg, dict) and arg.get("type") == "column":
                     col_name = arg.get("value")
                     if col_name in df.columns:
-                        # Filtrer les None pour les calculs statistiques
                         col_data = [x for x in df[col_name] if x is not None]
                         data_args.append(col_data)
                     else:
@@ -991,8 +1181,6 @@ class Evaluator:
         options = command.get("options", {})
 
         self.add_output("info", f"Génération du graphique {chart_type} à partir de '{target}'...", self.current_line)
-
-        # Récupérer le DataFrame
         df = None
         if target in self.transformed_tables:
             df = self.transformed_tables[target]

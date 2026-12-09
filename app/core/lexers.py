@@ -416,6 +416,10 @@ class Lexer:
                         self._update_position(value)
                         matched = True
                         break
+                    # Détection des commandes et fonctions de librairie pour IDENTIFIER
+                    if token_type == 'IDENTIFIER':
+                        if self._lib_engine.is_lib_keyword(value):
+                            token_type = 'LIB_COMMAND'                        
 
                     # [PATCH 2] Détection des commandes et fonctions de librairie pour IDENTIFIER
                     if token_type == 'IDENTIFIER':
@@ -442,8 +446,17 @@ class Lexer:
                     f"unexpected character: '{self.input[self.pos]}'"
                 )
         return self.tokens
-
+    
     def _update_position(self, value):
+            lines = value.count('\n')
+            if lines > 0:
+                self.line += lines
+                self.col = len(value) - value.rfind('\n') - 1
+            else:
+                self.col += len(value)
+            self.pos += len(value)
+            
+     # Méthode utilitaire pour vérifier si un mot est une commande de librairie
         lines = value.count('\n')
         if lines > 0:
             self.line += lines
@@ -457,6 +470,7 @@ class Lexer:
         """Vérifie si le mot est une commande de librairie enregistrée."""
         return self._lib_engine.is_lib_keyword(word)
 
+    #Méthode pour vérifier si un mot est une fonction de librairie
     # [NOUVEAU] Méthode pour vérifier si un mot est une fonction de librairie
     def is_lib_function(self, word):
         """Vérifie si le mot est une fonction de librairie enregistrée."""
@@ -467,6 +481,13 @@ class Lexer:
         """Retourne la liste de toutes les commandes de librairie enregistrées."""
         return self._lib_engine.get_all_keywords()['commands']
 
+    # Méthode pour obtenir la liste de toutes les fonctions de librairie
+    def get_lib_functions(self):
+        """Retourne la liste de toutes les fonctions de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['functions']
+
+
+    
     # [NOUVEAU] Méthode pour obtenir la liste de toutes les fonctions de librairie
     def get_lib_functions(self):
         """Retourne la liste de toutes les fonctions de librairie enregistrées."""

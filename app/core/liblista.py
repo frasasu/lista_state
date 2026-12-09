@@ -1,7 +1,7 @@
+""" Module de gestion des librairies"""
 #!/usr/bin/env python3
 """
 liblista.py — Module de gestion des librairies pour Lista State
-===============================================================
 
 Ce module fournit des fonctions pour gérer les librairies Lista State.
 Il est conçu pour être utilisé directement par l'application.
@@ -20,6 +20,38 @@ import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 
+#configuration
+
+REGISTRY_URL="https://localhost:3000/api/registry"
+DOWNLOAD_BASE="https://localhost:3000/api/libs"
+SEARCH_URL="https://localhost:3000/api/registry/search"
+PACKAGES_URL="https://localhost:3000/packages"
+
+# classe de Gestion des message
+
+class MessageCollector:
+    """elle collecte des message pour les afficher dans l'interface"""
+    def __init__(self):
+        self.messages=[]
+        self.verbose=True
+
+    def add(self,msg_type:str,content:str,details:Dict=None):
+        self.messages.append({
+            "type":msg_type,
+            "content":content,
+            "details":details,
+            "timestamp":datetime.now().isoformat()
+        })
+    def get_message(self):
+        return self.messages
+
+    def clear(self):
+        self.messages=[]
+
+    def to_json(self):
+        return json.dumps(self.messages,indent=2,insure_ascii= False)
+    
+msg_collector=MessageCollector()
 # ============================================================
 # Configuration
 # ============================================================
@@ -77,6 +109,11 @@ def get_base_path():
 def get_appdata_path():
     """
     Retourne le chemin dans AppData pour les données utilisateur.
+    """
+    if sys.platform == 'win32':
+        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
+        return os.path.join(appdata, 'ListaState')
+    else:
     Utilisé en mode compilé pour éviter les problèmes de permissions.
     """
     if sys.platform == 'win32':
@@ -97,6 +134,16 @@ def _get_base_dir():
     base = get_base_path()
     
     if getattr(sys, 'frozen', False):
+        appdata = get_appdata_path()
+        
+        exe_dir = os.path.dirname(sys.executable) if hasattr(sys, 'executable') else base
+        
+        if os.access(exe_dir, os.W_OK):
+            return exe_dir
+        else:
+            os.makedirs(appdata, exist_ok=True)
+            return appdata
+    else:
         # En mode compilé, on utilise AppData pour les données utilisateur
         appdata = get_appdata_path()
         
@@ -123,6 +170,20 @@ def _find_libs_dir():
         os.path.join(os.getcwd(), 'libs'),
     ]
     
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'libs'))
+        
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'libs'))
+       
+        appdata = get_appdata_path()
+        candidates.append(os.path.join(appdata, 'libs'))
+    
+    for candidate in candidates:
+        if os.path.isdir(candidate):
+            return candidate
     # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
     if getattr(sys, 'frozen', False):
         meipass = sys._MEIPASS
@@ -166,6 +227,15 @@ def _find_registry_dir():
         os.path.join(base, 'registry'),
         os.path.join(os.getcwd(), 'registry'),
     ]
+
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'registry'))
+
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'registry'))
+
     
     # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
     if getattr(sys, 'frozen', False):
@@ -182,6 +252,7 @@ def _find_registry_dir():
     for candidate in candidates:
         if os.path.isdir(candidate):
             return candidate
+
     
     # Créer le dossier par défaut
     default = os.path.join(_get_base_dir(), 'registry')
@@ -222,6 +293,7 @@ def _find_cache_dir():
     for candidate in candidates:
         if os.path.isdir(candidate):
             return candidate
+  
     
     # Créer le dossier par défaut
     default = os.path.join(_get_base_dir(), 'registry', 'cache')
@@ -238,6 +310,7 @@ def _find_cache_dir():
             default = os.path.join(os.getcwd(), 'registry', 'cache')
             os.makedirs(default, exist_ok=True)
             return default
+        
 
 # ============================================================
 # Initialisation des chemins
@@ -339,6 +412,10 @@ def _save_local_index(index):
         with open(LOCAL_INDEX_PATH, 'w', encoding='utf-8') as f:
             json.dump(index, f, indent=2, ensure_ascii=False)
     except PermissionError:
+        fallback = os.path.join(os.getcwd(), 'local_index.json')
+        with open(fallback, 'w', encoding='utf-8') as f:
+            json.dump(index, f, indent=2, ensure_ascii=False)
+        print(f"[liblista] Sauvegarde dans le dossier courant: {fallback}")
         # Si on ne peut pas sauvegarder, essayer dans le dossier courant
         fallback = os.path.join(os.getcwd(), 'local_index.json')
         with open(fallback, 'w', encoding='utf-8') as f:
@@ -436,6 +513,7 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
 
     entry = registry[lib_name]
     
+    if 'versions' in entry and entry['versions']:
     # Gestion des versions (format v2.0)
     if 'versions' in entry and entry['versions']:
         # Trouver la dernière version publiée
@@ -458,6 +536,7 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
         if not download_url:
             download_url = f"{DOWNLOAD_BASE}/{lib_name}"
 
+    if download_url and download_url.startswith('/'):
     # Si l'URL est relative, la rendre absolue
     if download_url and download_url.startswith('/'):
         # Extraire le base_url de REGISTRY_URL
@@ -615,6 +694,7 @@ def list_libraries(verbose: bool = False) -> Dict[str, Any]:
             funcs = m.get('dsl_functions', [])
             if funcs:
                 add_msg('info', f"    Fonctions : {', '.join(funcs)}")
+
     
     return result
 
@@ -632,6 +712,8 @@ def search_libraries(query: str) -> Dict[str, Any]:
     add_msg('info', f"  Recherche de '{query}' dans le registre...")
     
     try:
+        search_result = search_registry(query)
+        if "error" not in search_result:
         # Essayer d'utiliser l'API de recherche
         search_result = search_registry(query)
         if "error" not in search_result:
@@ -709,6 +791,7 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
     def add_msg(msg_type, content):
         result["messages"].append({"type": msg_type, "content": content})
         msg_collector.add(msg_type, content)
+
     
     # Vérifier d'abord si la librairie est installée localement
     m = _get_installed_manifest(lib_name)
@@ -716,6 +799,12 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
     if not m:
         add_msg('info', f"  '{lib_name}' n'est pas installée. Recherche dans le registre...")
         try:
+            lib_info = None
+            try:
+                url = f"{REGISTRY_URL}/{lib_name}"
+                lib_info = _download_json(url)
+
+            except Exception:
             # Essayer de récupérer depuis l'API
             lib_info = None
             try:
@@ -756,6 +845,7 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
         ('description', 'Description')
     ]
     
+    for key, label in info_keys:  
     for key, label in info_keys:
         # Gérer les deux formats de clés
         value = m.get(key) or m.get(key.lower()) or m.get(key.upper())
@@ -867,6 +957,8 @@ def get_registry_stats_formatted() -> Dict[str, Any]:
     except Exception as e:
         add_msg('error', f"  ✗ Erreur : {e}")
         result["success"] = False
+    return result
+
     
     return result
 
@@ -900,4 +992,7 @@ def _update_local_index(lib_name, manifest, source):
         'source': source,
         'installed_at': _now()
     }
+    _save_local_index(idx)
+
+    
     _save_local_index(idx)

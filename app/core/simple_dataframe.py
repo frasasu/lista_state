@@ -103,6 +103,33 @@ class SimpleDataFrame:
 
         self._data[col] = values
 
+    # NOUVELLES MÉTHODE get_column
+
+    def get_column(self, col: str) -> List:
+            """
+            Retourne les valeurs d'une colonne.
+            
+            Args:
+                col: Nom de la colonne
+                
+            Returns:
+                Liste des valeurs de la colonne, ou liste vide si la colonne n'existe pas
+            """
+            return self._data.get(col, [])
+    
+    def get_columns(self, cols: List[str]) -> Dict[str, List]:
+        """
+        Retourne plusieurs colonnes.
+        
+        Args:
+            cols: Liste des noms de colonnes
+            
+        Returns:
+            Dictionnaire {colonne: valeurs}
+        """
+        return {col: self._data.get(col, []) for col in cols}
+
+
     # ========== FONCTIONS DE NETTOYAGE DES DONNÉES ==========
 
     def drop_na(self, columns: Optional[List[str]] = None, how: str = 'any', thresh: Optional[int] = None) -> 'SimpleDataFrame':
