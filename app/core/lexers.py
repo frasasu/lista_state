@@ -1,4 +1,8 @@
 import re
+from .lib_engine import get_engine as _get_lib_engine
+
+# Obtenir le singleton du moteur de libs (chargé une fois au démarrage)
+lib_engine = _get_lib_engine()
 
 class Lexer:
     tokens_types = [
@@ -70,6 +74,7 @@ class Lexer:
         ('HAVING', r'^having\b',),
         ("JOIN", r'^join\b',),
         ('LIKE', r'^LIKE\b',),
+        ('USE', r'^Use\b',),
 
         # ===== FONCTIONS D'AGRÉGATION DE BASE =====
         ('SUM', r'^SUM\b',),
@@ -173,7 +178,6 @@ class Lexer:
         ('RANK', r'^RANK\b',),
         ('ZSCORE', r'^ZSCORE\b',),
         ('PERCENTILE_RANK', r'^PERCENTILE_RANK\b',),
-        ('MIN_MAX_SCALE', r'^min_max_scale\b',),
         ('ROBUST_SCALE', r'^robust_scale\b',),
 
         # ===== FONCTIONS DE RÉ-ÉCHANTILLONNAGE =====
@@ -248,7 +252,7 @@ class Lexer:
         ('WIDTH', r'^width\b',),
         ('HEIGHT', r'^height\b',),
         ('SIZE', r'^size\b',),
-        ('ALPHA', r'^alpha\b',),
+        #('ALPHA', r'^alpha\b',),
         ('FACTOR', r'^factor\b',),
         ('TITLE', r'^title\b',),
         ('XLABEL', r'^xlabel\b',),
@@ -263,8 +267,8 @@ class Lexer:
         ('LEGEND', r'^legend\b',),
         ('COLUMNS', r'^columns\b',),
         ('COLUMN', r'^column\b',),
-        ('X', r'^x\b',),
-        ('Y', r'^y\b',),
+        #('X', r'^x\b',),
+        #('Y', r'^y\b',),
         ('DIST', r'^dist\b',),
         ('VALUES', r'^values\b',),
         ('LABELS', r'^labels\b',),
@@ -274,7 +278,7 @@ class Lexer:
         ('HOW', r'^how\b',),
         ('THRESH', r'^thresh\b',),
         ('METHOD', r'^method\b',),
-        ('VALUE', r'^value\b',),
+        #('VALUE', r'^value\b',),
         ('LOWER', r'^lower\b',),
         ('UPPER', r'^upper\b',),
         ('KEEP', r'^keep\b',),
@@ -294,7 +298,7 @@ class Lexer:
         ('DDOF', r'^ddof\b',),
         ('PROPORTION', r'^proportion\b',),
         ('WEIGHTS', r'^weights\b',),
-        ('ALPHA', r'^alpha\b',),
+        #('ALPHA', r'^alpha\b',),
         ('N_SAMPLES', r'^n_samples\b',),
         ('STATISTIC', r'^statistic\b',),
         ('LAGS', r'^lags\b',),
@@ -416,6 +420,13 @@ class Lexer:
                     if token_type == 'IDENTIFIER':
                         if self._lib_engine.is_lib_keyword(value):
                             token_type = 'LIB_COMMAND'                        
+
+                    # [PATCH 2] Détection des commandes et fonctions de librairie pour IDENTIFIER
+                    if token_type == 'IDENTIFIER':
+                        # Vérifier si c'est une commande de librairie
+                        if self._lib_engine.is_lib_keyword(value):
+                            token_type = 'LIB_COMMAND'
+                        # [NOUVEAU] Vérifier si c'est une fonction de librairie
                         elif self._lib_engine.is_lib_function(value):
                             token_type = 'LIB_FUNCTION'
 
@@ -428,6 +439,7 @@ class Lexer:
                     self._update_position(value)
                     matched = True
                     break
+
             if not matched:
                 raise Exception(
                     f"Lexing error at line:{self.line}, col:{self.col} "
@@ -445,11 +457,21 @@ class Lexer:
             self.pos += len(value)
             
      # Méthode utilitaire pour vérifier si un mot est une commande de librairie
+        lines = value.count('\n')
+        if lines > 0:
+            self.line += lines
+            self.col = len(value) - value.rfind('\n') - 1
+        else:
+            self.col += len(value)
+        self.pos += len(value)
+
+    # Méthode utilitaire pour vérifier si un mot est une commande de librairie
     def is_lib_command(self, word):
         """Vérifie si le mot est une commande de librairie enregistrée."""
         return self._lib_engine.is_lib_keyword(word)
 
     #Méthode pour vérifier si un mot est une fonction de librairie
+    # [NOUVEAU] Méthode pour vérifier si un mot est une fonction de librairie
     def is_lib_function(self, word):
         """Vérifie si le mot est une fonction de librairie enregistrée."""
         return self._lib_engine.is_lib_function(word)
@@ -466,3 +488,7 @@ class Lexer:
 
 
     
+    # [NOUVEAU] Méthode pour obtenir la liste de toutes les fonctions de librairie
+    def get_lib_functions(self):
+        """Retourne la liste de toutes les fonctions de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['functions']

@@ -1,9 +1,8 @@
 import { DataCore } from "./DataCore.js";
 import settingsManager from './SettingsManager.js';
-
 // Constante pour marquer les valeurs manquantes
-const MISSING_VALUE = null;  // Utiliser null pour les valeurs manquantes
-const EMPTY_STRING = "";      // Chaîne vide intentionnelle
+const MISSING_VALUE = null; // Utiliser null pour les valeurs manquantes
+const EMPTY_STRING = ""; // Chaîne vide intentionnelle
 
 class DataTableManager {
     constructor() {
@@ -14,7 +13,7 @@ class DataTableManager {
     }
 
     async init() {
-        window.addEventListener("pywebviewready", async () => {
+        window.addEventListener("pywebviewready", async() => {
             const initial = await pywebview.api.initial_data();
 
             if (initial && initial.error) {
@@ -31,7 +30,95 @@ class DataTableManager {
                 session_tile.forEach(tile => {
                     tile.innerHTML = `<div>Session - ${this.core.sessionName}</div>`;
                 });
+
+                // [CORRECTION] Attendre que tout soit chargé avant d'afficher l'onglet Result
+                setTimeout(() => {
+                    this.showResultTabAfterLoad();
+                }, 500);
             }
+        });
+    }
+
+    showResultTabAfterLoad() {
+        // Vérifier si analysisManager existe
+        if (!window.analysisManager) {
+            console.warn("analysisManager non disponible");
+            return;
+        }
+
+        // Synchroniser les résultats depuis le backend
+        this.core.syncResults().then(() => {
+            // Vérifier si des résultats existent
+            const analysesWithResults = this.core.getAnalysesWithResults();
+            const hasResults = analysesWithResults.length > 0;
+
+            if (hasResults) {
+                // Afficher l'onglet Result
+                const resultTab = document.getElementById('resultTab');
+                if (resultTab) {
+                    resultTab.style.display = 'block';
+
+                    // Activer l'onglet Result
+                    const navItems = document.querySelectorAll('.nav-item');
+                    navItems.forEach(item => {
+                        item.classList.remove('active');
+                    });
+                    resultTab.classList.add('active');
+
+                    // Cacher les autres onglets
+                    document.querySelectorAll('.tab').forEach(tab => {
+                        tab.classList.remove('active');
+                    });
+                    const resultTabContent = document.getElementById('result');
+                    if (resultTabContent) {
+                        resultTabContent.classList.add('active');
+                    }
+                }
+
+                // Afficher les résultats de la première analyse
+                const firstAnalysis = analysesWithResults[0];
+
+                // Mettre à jour le sélecteur
+                if (window.analysisManager.resultSelect) {
+                    // Remplir le sélecteur avec toutes les analyses
+                    window.analysisManager.populateResultSelect();
+
+                    // Sélectionner la première analyse avec des résultats
+                    window.analysisManager.resultSelect.value = firstAnalysis;
+
+                    // Forcer l'événement change
+                    const event = new Event('change', { bubbles: true });
+                    window.analysisManager.resultSelect.dispatchEvent(event);
+                }
+
+                // Afficher les résultats
+                window.analysisManager.showStoredResults(firstAnalysis);
+
+                console.log(`📊 ${analysesWithResults.length} analyse(s) avec résultats affichées`);
+
+            } else {
+                // Si pas de résultats, afficher l'onglet Analysis par défaut
+                this.switchTab('session');
+
+                // Afficher un message dans l'onglet Result
+                const resultContent = document.getElementById('resultContent');
+                if (resultContent) {
+                    resultContent.innerHTML = `
+                        <div class="no-results">
+                            <div style="font-size: 48px; margin-bottom: 20px;">📊</div>
+                            <h3>Aucun résultat d'analyse</h3>
+                            <p>Exécutez une analyse dans l'onglet "Data Analysis" pour voir les résultats ici.</p>
+                        </div>
+                    `;
+                }
+
+                // Vider le sélecteur
+                if (window.analysisManager.resultSelect) {
+                    window.analysisManager.resultSelect.innerHTML = '<option value="">-- Sélectionner une analyse --</option>';
+                }
+            }
+        }).catch(error => {
+            console.error("Erreur lors de la synchronisation des résultats:", error);
         });
     }
 
@@ -42,6 +129,16 @@ class DataTableManager {
             this.currentNameTable = firstTable;
         }
         this.displayListTable();
+
+        // Mettre à jour l'analyse manager
+        if (window.analysisManager) {
+            window.analysisManager.displayListAnalysis();
+            const firstAnalysis = Object.keys(this.core.payload.analysis)[0];
+            if (firstAnalysis) {
+                window.analysisManager.currentAnalysisName = firstAnalysis;
+                window.analysisManager.displayAnalysis(firstAnalysis);
+            }
+        }
     }
 
     switchTab(id) {
@@ -51,17 +148,24 @@ class DataTableManager {
         document.querySelectorAll(".tab").forEach(tab => {
             tab.classList.remove("active");
         });
-        document.getElementById(id).classList.add("active");
-        event.currentTarget.classList.add("active");
+        const tabElement = document.getElementById(id);
+        if (tabElement) {
+            tabElement.classList.add("active");
+        }
+        // Ne pas utiliser event si non défini
+        const activeNav = document.querySelector(`.nav-item[onclick*="switchTab('${id}')"]`);
+        if (activeNav) {
+            activeNav.classList.add("active");
+        }
     }
 
     // Helper pour afficher les valeurs de manière appropriée
     formatCellValue(value) {
         if (value === null) {
-            return "⚪";  // Symbole pour valeur manquante
+            return "⚪"; // Symbole pour valeur manquante
         }
         if (value === "") {
-            return "␣";  // Symbole pour chaîne vide (optionnel)
+            return "␣"; // Symbole pour chaîne vide (optionnel)
         }
         return String(value);
     }
@@ -69,12 +173,12 @@ class DataTableManager {
     // Helper pour parser les valeurs depuis l'affichage
     parseCellValue(textContent) {
         if (textContent === "⚪") {
-            return null;  // Valeur manquante
+            return null; // Valeur manquante
         }
         if (textContent === "␣") {
-            return null;    // Valeur manquante
+            return null; // Valeur manquante
         }
-        return textContent;  // Valeur normale
+        return textContent; // Valeur normale
     }
 
     displayTable(name) {
@@ -99,7 +203,16 @@ class DataTableManager {
         this.grid_table.innerHTML = '';
         let table = document.createElement("table");
 
+        // Création de l'en-tête avec la colonne de numérotation
         let trh = document.createElement("tr");
+
+        // Cellule d'en-tête pour la numérotation
+        let thNumber = document.createElement("th");
+        thNumber.className = "row-number-header";
+        thNumber.textContent = "#";
+        trh.appendChild(thNumber);
+
+        // En-têtes des colonnes
         for (let i = 0; i < length_columns; i++) {
             let head = document.createElement("th");
             head.textContent = columns[i];
@@ -107,9 +220,19 @@ class DataTableManager {
         }
         table.appendChild(trh);
 
+        // Création des lignes avec numérotation
         for (let r = 0; r < length_rows; r++) {
             let row = document.createElement("tr");
             row.className = "cell";
+
+            // Cellule de numérotation
+            let tdNumber = document.createElement("td");
+            tdNumber.className = "row-number";
+            tdNumber.textContent = r + 1;
+            tdNumber.contentEditable = false; // La numérotation n'est pas éditable
+            row.appendChild(tdNumber);
+
+            // Cellules de données
             for (let c = 0; c < length_columns; c++) {
                 let cell = document.createElement("td");
                 const value = rows[r][c];
@@ -296,6 +419,10 @@ class DataTableManager {
                         window.analysisManager.editor.value = "";
                         window.analysisManager.updateLineNumbers();
                     }
+
+                    // Synchroniser et afficher les résultats
+                    await this.core.syncResults();
+                    this.showResultTabAfterLoad();
                 }
             }
         } catch (error) {
@@ -312,12 +439,12 @@ class DataTableManager {
 
     OpenModalTableUtils(me) {
         this.SaveCurrentTable();
-        this.displayTable(me?.innerText);
+        this.displayTable(me ? .innerText);
         const modal = document.getElementById("modal_table_utils");
         modal.style.display = "flex";
 
         const title_modal = document.querySelector(".modal_table_utils .modal-content .title");
-        const name_ = me?.innerText || "Table inconnue";
+        const name_ = me ? .innerText || "Table inconnue";
         title_modal.innerHTML = `<h2>Table: ${name_}</h2>`;
 
         this.currentNameTable = name_ !== "Table inconnue" ? name_ : this.currentNameTable;
@@ -382,13 +509,13 @@ class DataTableManager {
             const cell = document.createElement("div");
             cell.className = "add_row value";
             cell.contentEditable = "true";
-            cell.textContent = "";  // Vide par défaut = chaîne vide intentionnelle
+            cell.textContent = ""; // Vide par défaut = chaîne vide intentionnelle
             div_editable.appendChild(cell);
         }
     }
 
     setupEventListeners() {
-        document.getElementById("submit_add_row").addEventListener("click", async (e) => {
+        document.getElementById("submit_add_row").addEventListener("click", async(e) => {
             e.stopPropagation();
 
             if (!this.currentNameTable || !this.core.payload.tables[this.currentNameTable]) {
@@ -442,7 +569,7 @@ class DataTableManager {
                 const targetLength = Math.max(...rowCounts);
                 for (let column of columns) {
                     while (tableData[column].length < targetLength) {
-                        tableData[column].push(MISSING_VALUE);  // Valeur manquante pour les trous
+                        tableData[column].push(MISSING_VALUE); // Valeur manquante pour les trous
                     }
                 }
             }
@@ -462,7 +589,7 @@ class DataTableManager {
             document.getElementById("modal_add_row").style.display = "none";
         });
 
-        document.querySelector("#modal_add_column .add_column_new").addEventListener("click", async (e) => {
+        document.querySelector("#modal_add_column .add_column_new").addEventListener("click", async(e) => {
             e.stopPropagation();
 
             const input = document.getElementById("name_column_new");
@@ -489,7 +616,7 @@ class DataTableManager {
             }
         });
 
-        document.querySelector("#modal_delete_column .delete_column").addEventListener("click", async (e) => {
+        document.querySelector("#modal_delete_column .delete_column").addEventListener("click", async(e) => {
             e.stopPropagation();
 
             const input = document.getElementById("name_column_delete");
@@ -513,22 +640,22 @@ class DataTableManager {
             }
         });
 
-        document.querySelector(".modal-add-table .modal-content .footer .cancel").addEventListener("click", function (e) {
+        document.querySelector(".modal-add-table .modal-content .footer .cancel").addEventListener("click", function(e) {
             e.preventDefault();
             document.getElementById("modal-add-table").style.display = "none";
         });
 
-        document.querySelector(".modal-delete-table .modal-content .cancel").addEventListener("click", function () {
+        document.querySelector(".modal-delete-table .modal-content .cancel").addEventListener("click", function() {
             document.getElementById("modal-delete-table").style.display = "none";
         });
 
-        document.querySelector(".modal-delete-table .delete-table-aply").addEventListener("click", async (e) => {
+        document.querySelector(".modal-delete-table .delete-table-aply").addEventListener("click", async(e) => {
             e.preventDefault();
             e.stopPropagation();
             await this.DeleteTable();
         });
 
-        document.getElementById("name_table_to_delete").addEventListener("keypress", async (e) => {
+        document.getElementById("name_table_to_delete").addEventListener("keypress", async(e) => {
             if (e.key === "Enter") {
                 e.preventDefault();
                 await this.DeleteTable();
@@ -567,7 +694,7 @@ class DataTableManager {
             }
         });
 
-        document.addEventListener("keydown", async (e) => {
+        document.addEventListener("keydown", async(e) => {
             if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
                 e.preventDefault();
                 await pywebview.api.save_as(this.datas)
@@ -590,17 +717,23 @@ class DataTableManager {
         }
 
         const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
         const divValues = document.querySelectorAll("#grid-table-columns-variables [contenteditable='true']");
-        const columnsNames = Array.from(divValues).map(div => div.textContent.trim()).filter(name => name);
+        const columnsNames = Array.from(divValues)
+            .map(div => div.textContent.trim())
+            .filter(name => name && name !== "#");
 
         if (columnsNames.length === 0) {
             alert("Aucun nom de colonne valide !");
             return;
         }
+
         for (let name of columnsNames) {
             changedDatas[name] = [];
         }
 
+        // Récupérer les cellules éditables du tableau principal (en ignorant la colonne de numérotation)
         const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
 
         const nbColumns = columnsNames.length;
@@ -616,7 +749,7 @@ class DataTableManager {
         for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
             for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
                 const cellIndex = rowIndex * nbColumns + colIndex;
-                const cellText = editableCells[cellIndex]?.textContent;
+                const cellText = editableCells[cellIndex] ? .textContent;
 
                 // Utiliser parseCellValue pour interpréter l'affichage
                 const cellValue = this.parseCellValue(cellText);
@@ -639,17 +772,23 @@ class DataTableManager {
         }
 
         const changedDatas = {};
+
+        // Récupérer les noms des colonnes (en ignorant la colonne de numérotation)
         const divValues = document.querySelectorAll(".data-table .grid-table table th");
-        const columnsNames = Array.from(divValues).map(div => div.textContent.trim()).filter(name => name);
+        const columnsNames = Array.from(divValues)
+            .map(div => div.textContent.trim())
+            .filter(name => name && name !== "#"); // Ignorer la colonne de numérotation
 
         if (columnsNames.length === 0) {
             alert("Aucun nom de colonne valide !");
             return;
         }
+
         for (let name of columnsNames) {
             changedDatas[name] = [];
         }
 
+        // Récupérer les cellules éditables (les cellules de données, pas la numérotation)
         const editableCells = document.querySelectorAll(".data-table .grid-table table td[contenteditable='true']");
 
         const nbColumns = columnsNames.length;
@@ -665,7 +804,7 @@ class DataTableManager {
         for (let rowIndex = 0; rowIndex < nbRows; rowIndex++) {
             for (let colIndex = 0; colIndex < nbColumns; colIndex++) {
                 const cellIndex = rowIndex * nbColumns + colIndex;
-                const cellText = editableCells[cellIndex]?.textContent;
+                const cellText = editableCells[cellIndex] ? .textContent;
 
                 // Utiliser parseCellValue pour interpréter l'affichage
                 const cellValue = this.parseCellValue(cellText);
@@ -685,7 +824,11 @@ class DataTableManager {
             tab.classList.remove("active");
         });
         document.getElementById(id).classList.add("active");
-        event.currentTarget.classList.add("active");
+        // Ne pas utiliser event si non défini
+        const activeTab = document.querySelector(`.table_added[onclick*="switchTabOption('${id}')"]`);
+        if (activeTab) {
+            activeTab.classList.add("active");
+        }
     }
 
     openModalAddTable() {
@@ -766,7 +909,7 @@ class DataTableManager {
         }
 
         const tableNameInput = document.getElementById("name_table_to_delete");
-        const tableName = tableNameInput?.value.trim();
+        const tableName = tableNameInput ? .value.trim();
 
         if (!tableName) {
             alert("Veuillez entrer un nom de table !");
@@ -844,5 +987,5 @@ const dataManager = new DataTableManager();
 dataManager.init();
 dataManager.setupEventListeners();
 
-window.dataManager = dataManager
+window.dataManager = dataManager;
 window.settingsManager = settingsManager;

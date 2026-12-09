@@ -2259,7 +2259,7 @@ def svg_to_html(svg_content: str, title: str = "Lista State - Visualisation") ->
 </head>
 <body>
     <div class="card">
-        {svg_content}
+        {svg_content}      
     </div>
 </body>
 </html>"""

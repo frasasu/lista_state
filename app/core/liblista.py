@@ -1,4 +1,12 @@
 """ Module de gestion des librairies"""
+#!/usr/bin/env python3
+"""
+liblista.py — Module de gestion des librairies pour Lista State
+
+Ce module fournit des fonctions pour gérer les librairies Lista State.
+Il est conçu pour être utilisé directement par l'application.
+Adapté pour le registre v2.0 avec API REST compatible.
+"""
 
 import os
 import sys
@@ -44,10 +52,54 @@ class MessageCollector:
         return json.dumps(self.messages,indent=2,insure_ascii= False)
     
 msg_collector=MessageCollector()
+# ============================================================
+# Configuration
+# ============================================================
+
+REGISTRY_URL = "http://localhost:3000/api/registry"
+DOWNLOAD_BASE = "http://localhost:3000/api/libs"
+SEARCH_URL = "http://localhost:3000/api/registry/search"
+PACKAGES_URL = "http://localhost:3000/packages"
+
+# ============================================================
+# Gestion des messages
+# ============================================================
+
+class MessageCollector:
+    """Collecte les messages pour les afficher dans l'interface."""
+    def __init__(self):
+        self.messages = []
+        self.verbose = True
+    
+    def add(self, msg_type: str, content: str, details: dict = None):
+        self.messages.append({
+            "type": msg_type,
+            "content": content,
+            "details": details,
+            "timestamp": datetime.now().isoformat()
+        })
+    
+    def get_messages(self):
+        return self.messages
+    
+    def clear(self):
+        self.messages = []
+    
+    def to_json(self):
+        return json.dumps(self.messages, indent=2, ensure_ascii=False)
+
+msg_collector = MessageCollector()
+
+# ============================================================
+# Gestion des chemins (identique à main.py)
+# ============================================================
 
 def get_base_path():
     """
     Retourne le chemin de base selon l'environnement d'exécution.
+    
+    En mode développement (python main.py) : retourne le dossier du script
+    En mode compilé (.exe) : retourne le dossier temporaire de PyInstaller
     """
     if getattr(sys, 'frozen', False):
         return sys._MEIPASS
@@ -62,11 +114,22 @@ def get_appdata_path():
         appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
         return os.path.join(appdata, 'ListaState')
     else:
+    Utilisé en mode compilé pour éviter les problèmes de permissions.
+    """
+    if sys.platform == 'win32':
+        # Windows: %APPDATA%/ListaState
+        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
+        return os.path.join(appdata, 'ListaState')
+    else:
+        # Linux/Mac: ~/.local/share/ListaState
         return os.path.join(os.path.expanduser('~'), '.local', 'share', 'ListaState')
 
 def _get_base_dir():
     """
     Retourne le dossier racine du projet.
+    
+    En mode développement : remonte d'un niveau depuis core/
+    En mode compilé : utilise le dossier de l'exécutable ou AppData
     """
     base = get_base_path()
     
@@ -81,6 +144,21 @@ def _get_base_dir():
             os.makedirs(appdata, exist_ok=True)
             return appdata
     else:
+        # En mode compilé, on utilise AppData pour les données utilisateur
+        appdata = get_appdata_path()
+        
+        # Vérifier si on peut écrire dans le dossier de l'exe
+        exe_dir = os.path.dirname(sys.executable) if hasattr(sys, 'executable') else base
+        
+        # Essayer d'abord le dossier de l'exe, puis AppData
+        if os.access(exe_dir, os.W_OK):
+            return exe_dir
+        else:
+            # Créer le dossier AppData
+            os.makedirs(appdata, exist_ok=True)
+            return appdata
+    else:
+        # En développement, remonter de core/ vers la racine
         return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _find_libs_dir():
@@ -106,17 +184,37 @@ def _find_libs_dir():
     for candidate in candidates:
         if os.path.isdir(candidate):
             return candidate
+    # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'libs'))
+        # Chercher aussi dans le dossier de l'exe
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'libs'))
+        # Chercher dans AppData
+        appdata = get_appdata_path()
+        candidates.append(os.path.join(appdata, 'libs'))
+    
+    # Vérifier chaque candidat
+    for candidate in candidates:
+        if os.path.isdir(candidate):
+            return candidate
+    
+    # Créer le dossier par défaut (priorité au dossier avec permissions)
     default = os.path.join(_get_base_dir(), 'libs')
     try:
         os.makedirs(default, exist_ok=True)
         return default
     except PermissionError:
+        # Si pas de permissions, utiliser AppData
         if getattr(sys, 'frozen', False):
             appdata = get_appdata_path()
             default = os.path.join(appdata, 'libs')
             os.makedirs(default, exist_ok=True)
             return default
         else:
+            # En développement, essayer le dossier courant
             default = os.path.join(os.getcwd(), 'libs')
             os.makedirs(default, exist_ok=True)
             return default
@@ -138,6 +236,16 @@ def _find_registry_dir():
             exe_dir = os.path.dirname(sys.executable)
             candidates.append(os.path.join(exe_dir, 'registry'))
 
+    
+    # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
+    if getattr(sys, 'frozen', False):
+        meipass = sys._MEIPASS
+        candidates.append(os.path.join(meipass, 'registry'))
+        # Chercher aussi dans le dossier de l'exe
+        if hasattr(sys, 'executable'):
+            exe_dir = os.path.dirname(sys.executable)
+            candidates.append(os.path.join(exe_dir, 'registry'))
+        # Chercher dans AppData
         appdata = get_appdata_path()
         candidates.append(os.path.join(appdata, 'registry'))
     
@@ -145,6 +253,8 @@ def _find_registry_dir():
         if os.path.isdir(candidate):
             return candidate
 
+    
+    # Créer le dossier par défaut
     default = os.path.join(_get_base_dir(), 'registry')
     try:
         os.makedirs(default, exist_ok=True)
@@ -169,12 +279,14 @@ def _find_cache_dir():
         os.path.join(os.getcwd(), 'registry', 'cache'),
     ]
     
+    # En mode compilé, chercher aussi dans sys._MEIPASS et AppData
     if getattr(sys, 'frozen', False):
         meipass = sys._MEIPASS
         candidates.append(os.path.join(meipass, 'registry', 'cache'))
         if hasattr(sys, 'executable'):
             exe_dir = os.path.dirname(sys.executable)
             candidates.append(os.path.join(exe_dir, 'registry', 'cache'))
+        # Chercher dans AppData
         appdata = get_appdata_path()
         candidates.append(os.path.join(appdata, 'registry', 'cache'))
     
@@ -182,6 +294,8 @@ def _find_cache_dir():
         if os.path.isdir(candidate):
             return candidate
   
+    
+    # Créer le dossier par défaut
     default = os.path.join(_get_base_dir(), 'registry', 'cache')
     try:
         os.makedirs(default, exist_ok=True)
@@ -197,6 +311,11 @@ def _find_cache_dir():
             os.makedirs(default, exist_ok=True)
             return default
         
+
+# ============================================================
+# Initialisation des chemins
+# ============================================================
+
 LIBS_DIR = _find_libs_dir()
 REGISTRY_DIR = _find_registry_dir()
 CACHE_DIR = _find_cache_dir()
@@ -232,6 +351,10 @@ def _ensure_dirs():
         print(f"[liblista] ⚠️ Utilisation du dossier fallback pour cache: {CACHE_DIR}")
 
 _ensure_dirs()
+
+# ============================================================
+# Helpers réseau
+# ============================================================
 
 def _download_json(url, timeout=10):
     try:
@@ -270,6 +393,10 @@ def _sha256(path):
             h.update(chunk)
     return h.hexdigest()
 
+# ============================================================
+# Registre local
+# ============================================================
+
 def _load_local_index():
     if os.path.isfile(LOCAL_INDEX_PATH):
         try:
@@ -289,6 +416,11 @@ def _save_local_index(index):
         with open(fallback, 'w', encoding='utf-8') as f:
             json.dump(index, f, indent=2, ensure_ascii=False)
         print(f"[liblista] Sauvegarde dans le dossier courant: {fallback}")
+        # Si on ne peut pas sauvegarder, essayer dans le dossier courant
+        fallback = os.path.join(os.getcwd(), 'local_index.json')
+        with open(fallback, 'w', encoding='utf-8') as f:
+            json.dump(index, f, indent=2, ensure_ascii=False)
+        print(f"[liblista] ⚠️ Sauvegarde dans le dossier courant: {fallback}")
 
 def _get_installed_manifest(lib_name):
     mpath = os.path.join(LIBS_DIR, lib_name, 'manifest.json')
@@ -303,6 +435,9 @@ def _get_installed_manifest(lib_name):
 def _now():
     return datetime.now().isoformat(timespec='seconds')
 
+# ============================================================
+# Fonctions publiques (appelables directement)
+# ============================================================
 
 def get_installed_libs() -> List[str]:
     """Retourne la liste des librairies installées."""
@@ -316,6 +451,7 @@ def get_installed_libs() -> List[str]:
 def get_registry() -> Dict[str, Any]:
     """
     Récupère le registre des librairies.
+    Compatible avec l'API v2.0 qui retourne un objet JSON.
     """
     try:
         return _download_json(REGISTRY_URL)
@@ -378,6 +514,9 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
     entry = registry[lib_name]
     
     if 'versions' in entry and entry['versions']:
+    # Gestion des versions (format v2.0)
+    if 'versions' in entry and entry['versions']:
+        # Trouver la dernière version publiée
         published_versions = [v for v in entry['versions'] if v.get('isPublished', True)]
         if published_versions:
             latest = published_versions[-1]
@@ -387,6 +526,7 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
         download_url = latest.get('download_url')
         download_url = f"http://localhost:3000{download_url}"
         expected_sha = latest.get('sha256')
+        # Si download_url n'est pas dans la version, construire l'URL
         if not download_url:
             download_url = f"{DOWNLOAD_BASE}/{lib_name}"
     else:
@@ -397,6 +537,9 @@ def install_library(lib_name: str, force: bool = False) -> Dict[str, Any]:
             download_url = f"{DOWNLOAD_BASE}/{lib_name}"
 
     if download_url and download_url.startswith('/'):
+    # Si l'URL est relative, la rendre absolue
+    if download_url and download_url.startswith('/'):
+        # Extraire le base_url de REGISTRY_URL
         base_url = REGISTRY_URL.replace('/api/registry', '')
         download_url = f"{base_url}{download_url}"
 
@@ -552,6 +695,7 @@ def list_libraries(verbose: bool = False) -> Dict[str, Any]:
             if funcs:
                 add_msg('info', f"    Fonctions : {', '.join(funcs)}")
 
+    
     return result
 
 def search_libraries(query: str) -> Dict[str, Any]:
@@ -570,6 +714,11 @@ def search_libraries(query: str) -> Dict[str, Any]:
     try:
         search_result = search_registry(query)
         if "error" not in search_result:
+        # Essayer d'utiliser l'API de recherche
+        search_result = search_registry(query)
+        if "error" not in search_result:
+            # Convertir le résultat en format compatible
+            # L'API retourne une liste de librairies
             if isinstance(search_result, list):
                 for lib in search_result:
                     name = lib.get('name', '')
@@ -587,6 +736,7 @@ def search_libraries(query: str) -> Dict[str, Any]:
             elif isinstance(search_result, dict):
                 result["results"] = search_result
             else:
+                # Fallback sur le registre complet
                 registry = get_registry()
                 if "error" not in registry:
                     q = query.lower()
@@ -598,6 +748,7 @@ def search_libraries(query: str) -> Dict[str, Any]:
                         elif any(q in kw.lower() for kw in entry.get('keywords', [])):
                             result["results"][name] = entry
         else:
+            # Fallback sur le registre complet
             registry = get_registry()
             if "error" in registry:
                 add_msg('error', f"  ✗ Erreur: {registry['error']}")
@@ -641,6 +792,8 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
         result["messages"].append({"type": msg_type, "content": content})
         msg_collector.add(msg_type, content)
 
+    
+    # Vérifier d'abord si la librairie est installée localement
     m = _get_installed_manifest(lib_name)
     
     if not m:
@@ -652,6 +805,14 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
                 lib_info = _download_json(url)
 
             except Exception:
+            # Essayer de récupérer depuis l'API
+            lib_info = None
+            try:
+                # L'API /api/registry/:name existe
+                url = f"{REGISTRY_URL}/{lib_name}"
+                lib_info = _download_json(url)
+            except Exception:
+                # Fallback sur le registre complet
                 registry = get_registry()
                 if "error" not in registry:
                     lib_info = registry.get(lib_name)
@@ -685,6 +846,8 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
     ]
     
     for key, label in info_keys:  
+    for key, label in info_keys:
+        # Gérer les deux formats de clés
         value = m.get(key) or m.get(key.lower()) or m.get(key.upper())
         if value:
             add_msg('info', f"  {label:<20}: {value}")
@@ -719,6 +882,7 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
     add_msg('info', f"  Statut: {status}")
     result["info"]["installed"] = is_installed
     
+    # Afficher les versions disponibles si présentes
     versions = m.get('versions', [])
     if versions:
         add_msg('info', f"\n  Versions disponibles:")
@@ -731,6 +895,7 @@ def get_library_info(lib_name: str) -> Dict[str, Any]:
         result["info"]["versions"] = versions
     
     return result
+
 def update_library(lib_name: str) -> Dict[str, Any]:
     """Met à jour une librairie."""
     return install_library(lib_name, force=True)
@@ -794,6 +959,13 @@ def get_registry_stats_formatted() -> Dict[str, Any]:
         result["success"] = False
     return result
 
+    
+    return result
+
+# ============================================================
+# Helpers d'affichage
+# ============================================================
+
 def _print_lib_summary(manifest):
     if not manifest:
         return
@@ -823,3 +995,4 @@ def _update_local_index(lib_name, manifest, source):
     _save_local_index(idx)
 
     
+    _save_local_index(idx)
