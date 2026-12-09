@@ -161,4 +161,33 @@ export class LibraryManager {
             }
         });
     }
+
+    /**
+     * Parse une ligne de commande en extrayant les options
+     * @param {string} input - La ligne de commande
+     * @returns {Object} { command, args, options }
+     */
+    parseCommand(input) {
+        const parts = input.split(/\s+/);
+        const command = parts[0].toLowerCase();
+        const args = [];
+        const options = {};
+        
+        for (let i = 1; i < parts.length; i++) {
+            const part = parts[i];
+            if (part.startsWith('--')) {
+                // Option longue: --force
+                const optName = part.slice(2);
+                options[optName] = true;
+            } else if (part.startsWith('-')) {
+                // Option courte: -f
+                const optName = part.slice(1);
+                options[optName] = true;
+            } else {
+                args.push(part);
+            }
+        }
+        
+        return { command, args, options };
+    }
 }
