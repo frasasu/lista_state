@@ -401,4 +401,45 @@ export class LibraryManager {
         }
     }
 
+    async cmdRemove(name) {
+        if (!name) {
+            this.addMessage('bot', '❌ Veuillez spécifier le nom de la librairie à désinstaller.', 'error');
+            return;
+        }
+        
+        await this.loadInstalled();
+        
+        if (!this.installedLibs.includes(name)) {
+            this.addMessage('bot', `❌ Librairie "${name}" n'est pas installée.`, 'error');
+            return;
+        }
+        
+        this.addMessage('bot', `🗑️ Désinstallation de "${name}"...`, 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            const result = await pywebview.api.remove_library(name);
+            if (result && result.success) {
+                await this.loadInstalled();
+                this.renderLibraries();
+                this.addMessage('bot', `✅ Librairie "${name}" désinstallée avec succès.`, 'success');
+                if (result.messages) {
+                    for (const msg of result.messages) {
+                        if (msg.type === 'success' || msg.type === 'info') {
+                            this.addMessage('bot', msg.content, msg.type);
+                        }
+                    }
+                }
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Échec de la désinstallation'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur lors de la désinstallation: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+            await this.loadInstalled();
+            this.renderLibraries();
+        }
+    }
+
 }
