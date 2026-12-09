@@ -190,4 +190,41 @@ export class LibraryManager {
         
         return { command, args, options };
     }
+
+    async processCommand(input) {
+        const { command, args, options } = this.parseCommand(input);
+        
+        switch (command) {
+            case 'install':
+                await this.cmdInstall(args[0], options);
+                break;
+            case 'list':
+            case 'ls':
+                await this.cmdList();
+                break;
+            case 'search':
+            case 'find':
+                await this.cmdSearch(args.join(' '));
+                break;
+            case 'info':
+                await this.cmdInfo(args[0]);
+                break;
+            case 'remove':
+            case 'uninstall':
+                await this.cmdRemove(args[0]);
+                break;
+            case 'update':
+                await this.cmdUpdate(args[0], options);
+                break;
+            case 'update-all':
+                await this.cmdUpdateAll();
+                break;
+            case 'help':
+            case '?':
+                this.showHelp();
+                break;
+            default:
+                this.addMessage('bot', `❌ Commande inconnue: "${command}". Tapez "help" pour voir les commandes disponibles.`, 'error');
+        }
+    }
 }
