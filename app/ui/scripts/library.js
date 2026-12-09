@@ -61,4 +61,58 @@ export class LibraryManager {
             this.installedLibs = [];
         }
     }
+
+    renderLibraries() {
+            if (!this.librariesGrid) return;
+
+            const libs = Object.keys(this.registry || {});
+            if (libs.length === 0) {
+                this.librariesGrid.innerHTML = `
+                <div class="loading-message">
+                    📭 Aucune librairie disponible dans le registre
+                    <br><span style="font-size: 12px;">Assurez-vous que le service de registre est démarré</span>
+                </div>
+            `;
+                return;
+            }
+
+            let html = '';
+            for (const name of libs) {
+                const lib = this.registry[name];
+                const isInstalled = this.installedLibs.includes(name);
+                const latestVersion = lib.versions ? lib.versions[lib.versions.length - 1] : null;
+                const version = latestVersion ? latestVersion.version : lib.version || '?';
+
+                // Récupérer les fonctions et commandes DSL
+                const functions = lib.dsl_functions || [];
+                const commands = lib.dsl_commands || [];
+                const allFeatures = [...functions, ...commands];
+
+                html += `
+                <div class="lib-item" onclick="libraryManager.showLibInfo('${name}')">
+                    <div class="lib-info">
+                        <div class="lib-name">${lib.display_name || name}</div>
+                        <div class="lib-version">v${version}</div>
+                        <div class="lib-description">${lib.description || ''}</div>
+                        <div class="lib-badges">
+                            ${functions.slice(0, 3).map(f => 
+                                `<span class="lib-badge function">fn:${f}</span>`
+                            ).join('')}
+                            ${commands.slice(0, 3).map(c => 
+                                `<span class="lib-badge command">cmd:${c}</span>`
+                            ).join('')}
+                            ${allFeatures.length > 3 ? `<span class="lib-badge">+${allFeatures.length - 3}</span>` : ''}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="lib-status ${isInstalled ? 'installed' : 'not-installed'}">
+                            ${isInstalled ? '✅ Installée' : '❌ Non installée'}
+                        </span>
+                    </div>
+                </div>
+            `;
+        }
+        
+        this.librariesGrid.innerHTML = html;
+    }
 }
