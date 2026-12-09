@@ -1,4 +1,8 @@
 import re
+from .lib_engine import get_engine as _get_lib_engine
+
+# Obtenir le singleton du moteur de libs (chargé une fois au démarrage)
+lib_engine = _get_lib_engine()
 
 class Lexer:
     tokens_types = [
@@ -70,6 +74,7 @@ class Lexer:
         ('HAVING', r'^having\b',),
         ("JOIN", r'^join\b',),
         ('LIKE', r'^LIKE\b',),
+        ('USE', r'^Use\b',),
 
         # ===== FONCTIONS D'AGRÉGATION DE BASE =====
         ('SUM', r'^SUM\b',),
@@ -173,7 +178,6 @@ class Lexer:
         ('RANK', r'^RANK\b',),
         ('ZSCORE', r'^ZSCORE\b',),
         ('PERCENTILE_RANK', r'^PERCENTILE_RANK\b',),
-        ('MIN_MAX_SCALE', r'^min_max_scale\b',),
         ('ROBUST_SCALE', r'^robust_scale\b',),
 
         # ===== FONCTIONS DE RÉ-ÉCHANTILLONNAGE =====
@@ -220,6 +224,7 @@ class Lexer:
         ('QQ_PLOT', r'^qq_plot\b',),
         ('ACF_PLOT', r'^acf_plot\b',),
         ('PIE_CHART', r'^pie_chart\b',),
+        ('PAIR_PLOT', r'^pair_plot\b',),
 
         # ===== FONCTIONS DE TRANSFORMATION =====
         ('SELECT', r'^select\b',),
@@ -247,7 +252,7 @@ class Lexer:
         ('WIDTH', r'^width\b',),
         ('HEIGHT', r'^height\b',),
         ('SIZE', r'^size\b',),
-        ('ALPHA', r'^alpha\b',),
+        #('ALPHA', r'^alpha\b',),
         ('FACTOR', r'^factor\b',),
         ('TITLE', r'^title\b',),
         ('XLABEL', r'^xlabel\b',),
@@ -262,8 +267,8 @@ class Lexer:
         ('LEGEND', r'^legend\b',),
         ('COLUMNS', r'^columns\b',),
         ('COLUMN', r'^column\b',),
-        ('X', r'^x\b',),
-        ('Y', r'^y\b',),
+        #('X', r'^x\b',),
+        #('Y', r'^y\b',),
         ('DIST', r'^dist\b',),
         ('VALUES', r'^values\b',),
         ('LABELS', r'^labels\b',),
@@ -273,7 +278,7 @@ class Lexer:
         ('HOW', r'^how\b',),
         ('THRESH', r'^thresh\b',),
         ('METHOD', r'^method\b',),
-        ('VALUE', r'^value\b',),
+        #('VALUE', r'^value\b',),
         ('LOWER', r'^lower\b',),
         ('UPPER', r'^upper\b',),
         ('KEEP', r'^keep\b',),
@@ -293,7 +298,7 @@ class Lexer:
         ('DDOF', r'^ddof\b',),
         ('PROPORTION', r'^proportion\b',),
         ('WEIGHTS', r'^weights\b',),
-        ('ALPHA', r'^alpha\b',),
+        #('ALPHA', r'^alpha\b',),
         ('N_SAMPLES', r'^n_samples\b',),
         ('STATISTIC', r'^statistic\b',),
         ('LAGS', r'^lags\b',),
@@ -394,6 +399,7 @@ class Lexer:
         self.line = 1
         self.col = 1
         self.tokens = []
+        self._lib_engine = lib_engine
 
     def tokenise(self):
         while self.pos < len(self.input):
@@ -405,20 +411,31 @@ class Lexer:
                 if match:
                     value = match.group(0)
 
+                    # Sauter les espaces, commentaires et newlines
                     if token_type in ["NEWLINE", "WHITESPACE", "SKIP_COMMENT", "SKIP_BLOCK_COMMENT"]:
                         self._update_position(value)
                         matched = True
                         break
-                    else:
-                        self.tokens.append({
-                            "type": token_type,
-                            "value": value,
-                            "line": self.line,
-                            "col": self.col
-                        })
-                        self._update_position(value)
-                        matched = True
-                        break
+
+                    # [PATCH 2] Détection des commandes et fonctions de librairie pour IDENTIFIER
+                    if token_type == 'IDENTIFIER':
+                        # Vérifier si c'est une commande de librairie
+                        if self._lib_engine.is_lib_keyword(value):
+                            token_type = 'LIB_COMMAND'
+                        # [NOUVEAU] Vérifier si c'est une fonction de librairie
+                        elif self._lib_engine.is_lib_function(value):
+                            token_type = 'LIB_FUNCTION'
+
+                    self.tokens.append({
+                        "type": token_type,
+                        "value": value,
+                        "line": self.line,
+                        "col": self.col
+                    })
+                    self._update_position(value)
+                    matched = True
+                    break
+
             if not matched:
                 raise Exception(
                     f"Lexing error at line:{self.line}, col:{self.col} "
@@ -434,3 +451,23 @@ class Lexer:
         else:
             self.col += len(value)
         self.pos += len(value)
+
+    # Méthode utilitaire pour vérifier si un mot est une commande de librairie
+    def is_lib_command(self, word):
+        """Vérifie si le mot est une commande de librairie enregistrée."""
+        return self._lib_engine.is_lib_keyword(word)
+
+    # [NOUVEAU] Méthode pour vérifier si un mot est une fonction de librairie
+    def is_lib_function(self, word):
+        """Vérifie si le mot est une fonction de librairie enregistrée."""
+        return self._lib_engine.is_lib_function(word)
+
+    # Méthode pour obtenir la liste de toutes les commandes de librairie
+    def get_lib_commands(self):
+        """Retourne la liste de toutes les commandes de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['commands']
+
+    # [NOUVEAU] Méthode pour obtenir la liste de toutes les fonctions de librairie
+    def get_lib_functions(self):
+        """Retourne la liste de toutes les fonctions de librairie enregistrées."""
+        return self._lib_engine.get_all_keywords()['functions']

@@ -1,35 +1,113 @@
+import re
+from dataclasses import dataclass, field
+from typing import Optional
+
+# =============================================================================
+# NOUVEAUX NŒUDS AST - Version Dictionnaire
+# =============================================================================
+
+def create_use_statement(lib_name: str, line: int = 0) -> dict:
+    """
+    Crée un nœud AST pour la commande USE sous forme de dictionnaire.
+    Ex: Use test_lib
+    
+    Args:
+        lib_name: Nom de la librairie à activer
+        line: Numéro de ligne
+    
+    Returns:
+        Dict représentant la commande USE
+    """
+    return {
+        "type": "use",
+        "lib_name": lib_name,
+        "line": line
+    }
+
+
+def create_lib_command_statement(
+    command: str,
+    source: str,
+    columns: list = None,
+    kwargs: dict = None,
+    alias: Optional[str] = None,
+    line: int = 0
+) -> dict:
+    """
+    Crée un nœud AST pour une commande de librairie sous forme de dictionnaire.
+    
+    Args:
+        command: Nom de la commande (ex: 'TestNorm', 'Regression')
+        source: Nom du DataFrame source
+        columns: Liste des colonnes (optionnelle)
+        kwargs: Arguments nommés (optionnels)
+        alias: Alias pour le résultat (optionnel)
+        line: Numéro de ligne
+    
+    Returns:
+        Dict représentant la commande de librairie
+    """
+    return {
+        "type": "lib_command",
+        "command": command,
+        "source": source,
+        "columns": columns or [],
+        "kwargs": kwargs or {},
+        "alias": alias,
+        "line": line
+    }
+
+
+# =============================================================================
+# PARSER COMPLET AVEC PATCHES
+# =============================================================================
+
 class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
         self.pos = 0
         self.errors = []
 
-        # Types de fonctions existants
+        # [PATCH] Ajout de LIB_FUNCTION aux types de fonctions reconnus
         self.function_types = [
+            # Fonctions natives
             'SUM', 'AVG', 'MEAN', 'MEDIAN', 'MODE', 'COUNT', 'MIN', 'MAX',
             'STD', 'VAR', 'SKEW', 'KURT', 'QUANTILE', 'PERCENTILE', 'CORR',
             'COV', 'CROSSTAB', 'FREQ', 'TOP', 'ENTROPY', 'RANK', 'ROW_NUMBER',
-            
+
             'LOG', 'EXP', 'SQRT', 'ABS', 'ROUND', 'FLOOR', 'CEIL',
             'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'POWER', 'MOD',
-            
+
             'WORD_COUNT', 'SENTENCE_COUNT', 'TOP_WORDS', 'TOP_PHRASES',
             'SENTIMENT', 'SUBJECTIVITY', 'LDA', 'KEYPHRASES', 'NER',
             'COSINE_SIMILARITY',
-            
-            'T_TEST', 'ANOVA', 'CHI2', 'MANN_WHITNEY', 'KRUSKAL',
+
+            'T_TEST', 'T_TEST_INDEPENDENT', 'ANOVA', 'CHI2', 'MANN_WHITNEY', 'KRUSKAL',
             'KS_TEST', 'ADF_TEST', 'KPSS_TEST', 'ACF', 'PACF',
             'DECOMPOSE', 'CUSUM', 'SEASONAL_STRENGTH', 'TREND', 'EXPONENTIAL_SMOOTHING',
-            
+
             # NOUVELLES FONCTIONS STATISTIQUES
             'MOMENT', 'GINI', 'SKEWNESS', 'KURTOSIS', 'COVARIANCE',
-            'F_TEST', 'SHAPIRO', 'ANDERSON',
-            
+            'F_TEST', 'SHAPIRO', 'SHAPIRO_WILK', 'ANDERSON', 'ANDERSON_DARLING',
+
             # FONCTIONS DE DISTANCE
-            'EUCLIDEAN', 'MANHATTAN', 'COSINE', 'JACCARD',
-            
+            'EUCLIDEAN', 'MANHATTAN', 'COSINE', 'JACCARD', 'MINKOWSKI',
+
+            # MOYENNES SPÉCIALISÉES ET DISPERSION (édition Pro)
+            'GEOMETRIC_MEAN', 'HARMONIC_MEAN', 'QUADRATIC_MEAN', 'WEIGHTED_MEAN',
+            'TRIMMED_MEAN', 'MIDRANGE', 'VARIANCE', 'RANGE', 'IQR', 'MAD', 'CV',
+
+            # CORRÉLATIONS NON PARAMÉTRIQUES ET MATRICES
+            'SPEARMAN', 'KENDALL', 'COVARIANCE_MATRIX', 'CORRELATION_MATRIX',
+
+            # NORMALISATION / SCORE ET RÉ-ÉCHANTILLONNAGE
+            'ZSCORE', 'ROBUST_SCALE', 'PERCENTILE_RANK', 'BOOTSTRAP', 'JACKKNIFE',
+
             # FONCTIONS DE SÉRIES TEMPORELLES
-            'LAG', 'DIFF', 'PCT_CHANGE', 'MOVING_AVG', 'EWMA', 'AUTOCORR'
+            'LAG', 'DIFF', 'PCT_CHANGE', 'MOVING_AVG', 'EWMA', 'AUTOCORR',
+            
+            # [PATCH] Ajout de LIB_FUNCTION pour les fonctions de librairie
+            'LIB_FUNCTION'
         ]
 
     def peek(self, offset=0):
@@ -65,6 +143,143 @@ class Parser:
         self.errors.append(error_msg)
         raise Exception(error_msg)
 
+    # =========================================================================
+    # PATCH 4 - Méthodes utilitaires pour les nouvelles commandes
+    # =========================================================================
+
+    def current_token_is(self, token_type):
+        """Vérifie si le token courant est du type spécifié."""
+        token = self.peek()
+        return token is not None and token["type"] == token_type
+
+    def current_is_named_arg(self):
+        """
+        Vérifie si le token courant est le début d'un arg nommé : IDENTIFIER '='
+        """
+        if not self.current_token_is('IDENTIFIER'):
+            return False
+        # Vérifier que le token suivant est '='
+        next_tok = self.peek(1)
+        return next_tok is not None and next_tok["type"] == 'ASSIGN'
+
+    def parse_named_arg(self):
+        """
+        named_arg ::= IDENTIFIER '=' value
+        value ::= STRING | NUMBER | IDENTIFIER | '[' id_list ']' | 'true' | 'false'
+        """
+        key = self.consume('IDENTIFIER')["value"]
+        self.consume('ASSIGN')  # '='
+        val = self.parse_value_or_list()
+        return key, val
+
+    def parse_value_or_list(self):
+        """Valeur scalaire ou liste [a, b, c]."""
+        tok = self.peek()
+        if tok["type"] == 'LBRACKET':
+            return self.parse_list()
+        elif tok["type"] == 'STRING':
+            return self.strip_quotes(self.consume('STRING')["value"])
+        elif tok["type"] == 'NUMBER':
+            return int(self.consume('NUMBER')["value"])
+        elif tok["type"] == 'FLOAT':
+            return float(self.consume('FLOAT')["value"])
+        elif tok["type"] == 'IDENTIFIER':
+            value = self.consume('IDENTIFIER')["value"]
+            if value.lower() == 'true':
+                return True
+            if value.lower() == 'false':
+                return False
+            return value
+        else:
+            self.error(f"Valeur attendue, trouvé {tok['type']}", tok)
+
+    # =========================================================================
+    # PATCH 5 - Nouvelle commande USE (version dictionnaire)
+    # =========================================================================
+
+    def parse_use(self) -> dict:
+        """
+        use_stmt ::= USE IDENTIFIER
+        Ex: Use test_lib
+        
+        Returns:
+            Dict avec type='use'
+        """
+        use_tok = self.consume('USE')  # consomme 'Use'
+        name_tok = self.consume('IDENTIFIER')  # consomme 'test_lib'
+        return create_use_statement(
+            lib_name=name_tok["value"],
+            line=use_tok["line"]
+        )
+
+    # =========================================================================
+    # PATCH 6 - Nouvelle commande LIB_COMMAND (version dictionnaire)
+    # =========================================================================
+
+    def parse_lib_command(self, cmd_token) -> dict:
+        """
+        lib_command_stmt ::= LIB_COMMAND IDENTIFIER
+                             ( '[' col_list ']' )?
+                             ( named_args )*
+                             ( 'with' named_args )?
+                             ( 'as' IDENTIFIER )?
+
+        Exemples couverts :
+          TestNorm   data [col1, col2] with alpha=0.05
+          TestANOVA  data group=diplome value=salaire
+          Regression data y=salaire x=[age, exp]
+          TimeSeries data value=ventes with period=12 as ts_result
+        
+        Returns:
+            Dict avec type='lib_command'
+        """
+        cmd_name = cmd_token["value"]
+        self.pos += 1  # consomme le token LIB_COMMAND
+
+        # Source : le DataFrame sur lequel s'applique la commande
+        source_tok = self.consume('IDENTIFIER')
+        source = source_tok["value"]
+
+        columns = []
+        kwargs = {}
+
+        # Optionnel : liste de colonnes [col1, col2, ...]
+        if self.peek() and self.peek()["type"] == 'LBRACKET':
+            columns = self.parse_list()
+
+        # Optionnel : arguments nommés libres (group=X value=Y y=Z x=[...])
+        # Ces arguments peuvent apparaître AVANT ou APRÈS 'with'
+        while self.peek() and self.current_is_named_arg():
+            key, val = self.parse_named_arg()
+            kwargs[key] = val
+
+        # Optionnel : clause 'with' (options supplémentaires)
+        if self.peek() and self.peek()["type"] == 'WITH':
+            self.pos += 1  # consomme WITH
+            while self.peek() and self.current_is_named_arg():
+                key, val = self.parse_named_arg()
+                kwargs[key] = val
+
+        # Optionnel : alias 'as result'
+        alias = None
+        if self.peek() and self.peek()["type"] in ['AS', 'SHIFT_RIGHT']:
+            self.pos += 1  # consomme AS
+            alias_tok = self.consume('IDENTIFIER')
+            alias = alias_tok["value"]
+
+        return create_lib_command_statement(
+            command=cmd_name,
+            source=source,
+            columns=columns,
+            kwargs=kwargs,
+            alias=alias,
+            line=cmd_token["line"]
+        )
+
+    # =========================================================================
+    # PATCH 7 - Extension de parse() pour inclure USE et LIB_COMMAND
+    # =========================================================================
+
     def parse(self):
         ast = {"type": "dsl_program", "commands": []}
 
@@ -95,6 +310,12 @@ class Parser:
                 ast["commands"].append(self.parse_if())
             elif token["type"] == "FOR":
                 ast["commands"].append(self.parse_for())
+            # [PATCH 7.1] Nouvelle commande USE
+            elif token["type"] == "USE":
+                ast["commands"].append(self.parse_use())
+            # [PATCH 7.2] Nouvelle commande LIB_COMMAND
+            elif token["type"] == "LIB_COMMAND":
+                ast["commands"].append(self.parse_lib_command(token))
             elif token["type"] == "NEWLINE":
                 self.consume("NEWLINE")
                 continue
@@ -103,7 +324,9 @@ class Parser:
 
         return ast, self.errors
 
-    # ========== COMMANDES EXISTANTES ==========
+    # =========================================================================
+    # TOUTES LES MÉTHODES EXISTANTES (avec patches pour LIB_FUNCTION)
+    # =========================================================================
 
     def parse_load(self):
         node = {"type": "load", "properties": {}}
@@ -178,7 +401,6 @@ class Parser:
                 contents.append(self.parse_join())
             elif token_type == "HAVING":
                 contents.append(self.parse_having())
-            # NOUVELLES OPÉRATIONS DE NETTOYAGE
             elif token_type == "DROP_NA":
                 contents.append(self.parse_drop_na())
             elif token_type == "FILL_NA":
@@ -235,7 +457,6 @@ class Parser:
             return self.parse_join()
         elif token_type == "HAVING":
             return self.parse_having()
-        # NOUVELLES OPÉRATIONS
         elif token_type == "DROP_NA":
             return self.parse_drop_na()
         elif token_type == "FILL_NA":
@@ -257,10 +478,11 @@ class Parser:
         else:
             self.error(f"Unexpected operation: {token_type}", self.peek())
 
-    # ========== COMMANDES DE NETTOYAGE ==========
+    # =========================================================================
+    # COMMANDES DE NETTOYAGE
+    # =========================================================================
 
     def parse_drop_na(self):
-        """Parse drop_na(columns=['col1','col2'], how='any', thresh=5)"""
         node = {"type": "drop_na", "params": {}}
         self.consume("DROP_NA")
         self.consume("LPAREN")
@@ -287,7 +509,6 @@ class Parser:
         return node
 
     def parse_fill_na(self):
-        """Parse fill_na(value=0, method='ffill', columns=['col1'])"""
         node = {"type": "fill_na", "params": {}}
         self.consume("FILL_NA")
         self.consume("LPAREN")
@@ -316,20 +537,18 @@ class Parser:
         if has_value and has_method:
            self.error("Cannot specify both 'value' and 'method' in fill_na", self.peek(-1))
 
-
         self.consume("RPAREN")
         return node
 
     def parse_replace(self):
-        """Parse replace(to_replace=0, value=1, columns=['col1'])"""
         node = {"type": "replace", "params": {}}
         self.consume("REPLACE")
         self.consume("LPAREN")
 
-        para_names = ['TO_REPLACE','VALUE','COLUMNS']
+        param_names = ['TO_REPLACE','VALUE','COLUMNS']
 
         while self.peek() and self.peek()["type"] != "RPAREN":
-            param_name = self.consume_any(para_names)["value"]
+            param_name = self.consume_any(param_names)["value"]
             self.consume("ASSIGN")
 
             if param_name == "to_replace":
@@ -346,7 +565,6 @@ class Parser:
         return node
 
     def parse_clip(self):
-        """Parse clip(lower=0, upper=100, columns=['col1'])"""
         node = {"type": "clip", "params": {}}
         self.consume("CLIP")
         self.consume("LPAREN")
@@ -371,7 +589,6 @@ class Parser:
         return node
 
     def parse_remove_outliers(self):
-        """Parse remove_outliers(column='col1', factor=1.5)"""
         node = {"type": "remove_outliers", "params": {}}
         self.consume("REMOVE_OUTLIERS")
         self.consume("LPAREN")
@@ -394,7 +611,6 @@ class Parser:
         return node
 
     def parse_standardize(self):
-        """Parse standardize(columns=['col1','col2'])"""
         node = {"type": "standardize", "params": {}}
         self.consume("STANDARDIZE")
         self.consume("LPAREN")
@@ -413,7 +629,6 @@ class Parser:
         return node
 
     def parse_min_max_scale(self):
-        """Parse min_max_scale(columns=['col1','col2'], feature_range=(0,1))"""
         node = {"type": "min_max_scale", "params": {}}
         self.consume("MIN_MAX_SCALE")
         self.consume("LPAREN")
@@ -441,7 +656,6 @@ class Parser:
         return node
 
     def parse_one_hot_encode(self):
-        """Parse one_hot_encode(column='col1', prefix='cat', drop_first=False)"""
         node = {"type": "one_hot_encode", "params": {}}
         self.consume("ONE_HOT_ENCODE")
         self.consume("LPAREN")
@@ -457,7 +671,15 @@ class Parser:
             elif param_name == "prefix":
                 node["params"]["prefix"] = self.parse_string_or_identifier()
             elif param_name == "drop_first":
-                node["params"]["drop_first"] = self.consume("TRUE")["value"] == "TRUE" if self.peek()["type"] == "TRUE" else False
+                token = self.peek()
+                if token["type"] == "TRUE":
+                    node["params"]["drop_first"] = True
+                    self.consume("TRUE")
+                elif token["type"] == "FALSE":
+                    node["params"]["drop_first"] = False
+                    self.consume("FALSE")
+                else:
+                    self.error("Expected TRUE or FALSE for drop_first", token)
 
             if self.peek() and self.peek()["type"] == "COMMA":
                 self.consume("COMMA")
@@ -466,7 +688,6 @@ class Parser:
         return node
 
     def parse_label_encode(self):
-        """Parse label_encode(column='col1', prefix='enc')"""
         node = {"type": "label_encode", "params": {}}
         self.consume("LABEL_ENCODE")
         self.consume("LPAREN")
@@ -487,21 +708,11 @@ class Parser:
         self.consume("RPAREN")
         return node
 
-    # ========== NOUVELLE COMMANDE CLEAN ==========
-
     def parse_clean(self):
-        """
-        Parse CLEAN command for data cleaning operations.
-        Clean est une commande top-level qui applique plusieurs opérations de nettoyage.
-        Syntax: CLEAN target [ operations ]
-        """
         node = {"type": "clean", "target": None, "operations": []}
         self.consume("CLEAN")
-
-        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
 
-        # Opérations de nettoyage
         if self.peek() and self.peek()["type"] == "LBRACKET":
             self.consume("LBRACKET")
             node["operations"] = self.parse_clean_operations()
@@ -510,7 +721,6 @@ class Parser:
         return node
 
     def parse_clean_operations(self):
-        """Parse les opérations à l'intérieur d'une commande CLEAN"""
         operations = []
 
         while self.peek() and self.peek()["type"] != "RBRACKET":
@@ -542,10 +752,7 @@ class Parser:
 
         return operations
 
-    # ========== NOUVELLE COMMANDE STATS ==========
-
     def parse_stats(self):
-        """Parse STATS command for advanced statistics"""
         node = {"type": "stats", "target": None, "operations": []}
         self.consume("STATS")
         node["target"] = self.consume("IDENTIFIER")["value"]
@@ -558,7 +765,6 @@ class Parser:
         return node
 
     def parse_stats_operations(self):
-        """Parse operations inside STATS command"""
         operations = []
 
         while self.peek() and self.peek()["type"] != "RBRACKET":
@@ -566,7 +772,6 @@ class Parser:
 
             op = {}
 
-            # Avec assignation (result = FUNCTION(...))
             if token["type"] == "IDENTIFIER" and self.peek(1) and self.peek(1)["type"] == "ASSIGN":
                 op["variable"] = self.consume("IDENTIFIER")["value"]
                 self.consume("ASSIGN")
@@ -581,35 +786,27 @@ class Parser:
 
         return operations
 
-    # ========== NOUVELLE COMMANDE VISUALIZE ==========
-
     def parse_visualize(self):
-        """Parse VISUALIZE command for generating charts"""
         node = {"type": "visualize", "chart_type": None, "target": None, "params": {}}
         self.consume_any(['VIZ','VISUALIZE'])
 
-        # Type de graphique
         chart_types = ["HISTOGRAM", "BAR_CHART", "SCATTER", "LINE_CHART", "BOX_PLOT", 
-                       "VIOLIN_PLOT", "HEATMAP", "QQ_PLOT", "ACF_PLOT", "PIE_CHART"]
+                       "VIOLIN_PLOT", "HEATMAP", "QQ_PLOT", "ACF_PLOT", "PIE_CHART", "PAIR_PLOT"]
         node["chart_type"] = self.consume_any(chart_types)["value"]
 
-        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
 
-        # Paramètres optionnels
         if self.peek() and self.peek()["type"] == "LPAREN":
             self.consume("LPAREN")
             node["params"] = self.parse_viz_params()
             self.consume("RPAREN")
 
-        # Options WITH
         if self.peek() and self.peek()["type"] == "WITH":
             node["options"] = self.parse_with_options()
 
         return node
 
     def parse_viz_params(self):
-        """Parse visualization parameters"""
         params = {}
 
         viz_params_tokens = ["BINS","WIDTH", "HEIGHT","SIZE","ALPHA","FACTOR","TITLE",
@@ -639,7 +836,10 @@ class Parser:
                 else:
                     params[param_name] = self.consume("IDENTIFIER")["value"] == "true"
             elif param_name == "x" or param_name == "y":
-                params[param_name] = self.consume("IDENTIFIER")["value"]
+                if self.peek() and self.peek()["type"] == "LBRACKET":
+                    params[param_name] = self.parse_list()
+                else:
+                    params[param_name] = self.consume("IDENTIFIER")["value"]
             elif param_name in ['values','labels','show_percent']:
                 params[param_name] = self.consume("IDENTIFIER")["value"]
             elif param_name == 'columns':
@@ -652,36 +852,24 @@ class Parser:
 
         return params
 
-    # ========== NOUVELLES COMMANDES DESCRIBE, DESCRIBE_ALL, SUMMARY ==========
-
     def parse_describe(self):
-        """
-        Parse DESCRIBE command for descriptive statistics.
-        Syntax: DESCRIBE target [ columns ] [ with options ]
-        """
         node = {"type": "describe", "target": None, "columns": None, "options": {}}
         self.consume("DESCRIBE")
-        
-        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
-        
-        # Colonnes optionnelles entre crochets
+
         if self.peek() and self.peek()["type"] == "LBRACKET":
             self.consume("LBRACKET")
             node["columns"] = self.parse_describe_columns()
             self.consume("RBRACKET")
-        
-        # Options WITH
+
         if self.peek() and self.peek()["type"] == "WITH":
             node["options"] = self.parse_with_options()
-        
+
         return node
 
     def parse_describe_columns(self):
-        """Parse la liste des colonnes pour DESCRIBE"""
         columns = []
-        
-        # Première colonne
+
         token = self.peek()
         if token["type"] == "IDENTIFIER":
             columns.append(self.consume("IDENTIFIER")["value"])
@@ -689,8 +877,7 @@ class Parser:
             columns.append(self.strip_quotes(self.consume("STRING")["value"]))
         else:
             self.error("Expected column name", token)
-        
-        # Colonnes supplémentaires séparées par des virgules
+
         while self.peek() and self.peek()["type"] == "COMMA":
             self.consume("COMMA")
             token = self.peek()
@@ -700,40 +887,29 @@ class Parser:
                 columns.append(self.strip_quotes(self.consume("STRING")["value"]))
             else:
                 self.error("Expected column name", token)
-        
+
         return columns
 
     def parse_describe_all(self):
-        """
-        Parse DESCRIBE_ALL command for complete statistics.
-        Syntax: DESCRIBE_ALL target [ with options ]
-        """
         node = {"type": "describe_all", "target": None, "options": {}}
         self.consume("DESCRIBE_ALL")
-        
-        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
-        
-        # Options WITH
+
         if self.peek() and self.peek()["type"] == "WITH":
             node["options"] = self.parse_with_options()
-        
+
         return node
 
     def parse_summary(self):
-        """
-        Parse SUMMARY command for DataFrame summary.
-        Syntax: SUMMARY target
-        """
         node = {"type": "summary", "target": None}
         self.consume("SUMMARY")
-        
-        # Cible (table)
         node["target"] = self.consume("IDENTIFIER")["value"]
-        
+
         return node
 
-    # ========== FONCTIONS EXISTANTES ==========
+    # =========================================================================
+    # PATCH - parse_select_arg avec LIB_FUNCTION
+    # =========================================================================
 
     def parse_select(self):
         node = {"type": "select", "args": []}
@@ -754,6 +930,7 @@ class Parser:
     def parse_select_arg(self):
         arg = {}
 
+        # [PATCH] Vérifier LIB_FUNCTION dans les types de fonctions
         if self.peek()["type"] in self.function_types:
             arg["expression"] = self.parse_function_call()
         elif self.peek()["type"] == "IDENTIFIER":
@@ -790,7 +967,6 @@ class Parser:
         return node
 
     def parse_filter_expression(self):
-        """Parse une expression de filtre avec opérateurs logiques (AND/OR)"""
         left = self.parse_filter_term()
 
         while self.peek() and self.peek()["type"] in ["AND", "OR", "AND_OP", "OR_OP"]:
@@ -806,7 +982,6 @@ class Parser:
         return left
 
     def parse_filter_term(self):
-        """Parse un terme de filtre (condition simple ou parenthésée)"""
         if self.peek() and self.peek()["type"] == "LPAREN":
             self.consume("LPAREN")
             expr = self.parse_filter_expression()
@@ -823,7 +998,6 @@ class Parser:
         return self.parse_filter_condition()
 
     def parse_filter_condition(self):
-        """Parse une condition de comparaison simple"""
         left = self.parse_filter_value()
 
         if not self.peek() or self.peek()["type"] not in ["GT", "LT", "GE", "LE", "EQ", "NE", "BETWEEN", "IN", "LIKE"]:
@@ -878,11 +1052,11 @@ class Parser:
         }
 
     def parse_filter_value(self):
-        """Parse une valeur dans une condition de filtre"""
         token = self.peek()
         if not token:
             self.error("Expected value in filter condition", None)
 
+        # [PATCH] Vérifier LIB_FUNCTION dans les types de fonctions
         if token["type"] in self.function_types:
             return self.parse_function_call()
 
@@ -895,7 +1069,6 @@ class Parser:
         return self.parse_literal()
 
     def parse_literal(self):
-        """Parse un littéral (nombre, chaîne, booléen, null)"""
         token = self.peek()
         if not token:
             self.error("Expected literal", None)
@@ -927,11 +1100,18 @@ class Parser:
         else:
             self.error(f"Expected literal, got {token['type']}", token)
 
+    # =========================================================================
+    # PATCH - parse_function_call avec LIB_FUNCTION
+    # =========================================================================
+
     def parse_function_call(self):
-        """Parse un appel de fonction où le nom est un type de token spécifique"""
         token = self.peek()
-        if not token or token["type"] not in self.function_types:
-            self.error(f"Expected function name, got {token['type'] if token else 'None'}", token)
+        if not token:
+            self.error("Expected function name", None)
+        
+        # [PATCH] Accepter LIB_FUNCTION comme type de fonction
+        if token["type"] not in self.function_types:
+            self.error(f"Expected function name, got {token['type']} ({token['value']})", token)
 
         name = self.consume(token["type"])["value"]
 
@@ -945,7 +1125,8 @@ class Parser:
         result = {
             "type": "function_call",
             "name": name,
-            "arguments": args
+            "arguments": args,
+            "is_lib_function": token["type"] == "LIB_FUNCTION"  # [PATCH] Marquer les fonctions de lib
         }
 
         if over:
@@ -954,7 +1135,6 @@ class Parser:
         return result
 
     def parse_function_arguments(self, function_name):
-        """Parse les arguments d'une fonction selon son nom"""
         args = []
 
         if self.peek() and self.peek()["type"] == "RPAREN":
@@ -981,7 +1161,6 @@ class Parser:
         return args
 
     def parse_over_clause(self):
-        """Parse OVER (PARTITION BY ... ORDER BY ...)"""
         self.consume("OVER")
         self.consume("LPAREN")
 
@@ -1016,14 +1195,12 @@ class Parser:
         return over
 
     def parse_order_by_item(self):
-        """Parse un élément ORDER BY (col ASC/DESC)"""
         item = {"column": self.consume("IDENTIFIER")["value"]}
         if self.peek() and self.peek()["type"] in ["ASC", "DESC"]:
             item["direction"] = self.consume(self.peek()["type"])["value"]
         return item
 
     def parse_frame_bound(self):
-        """Parse UNBOUNDED PRECEDING, CURRENT ROW, etc."""
         if self.peek() and self.peek()["type"] == "UNBOUNDED":
             self.consume("UNBOUNDED")
             bound = {"type": "unbounded"}
@@ -1039,7 +1216,6 @@ class Parser:
         return bound
 
     def parse_create_feature(self):
-        """Parse create_feature(assignations)"""
         node = {"type": "create_feature", "features": []}
         self.consume("CREATE_FEATURE")
         self.consume("LPAREN")
@@ -1054,7 +1230,6 @@ class Parser:
         return node
 
     def parse_feature_assignment(self):
-        """Parse nom_feature = expression"""
         feature = {
             "name": self.consume("IDENTIFIER")["value"]
         }
@@ -1068,7 +1243,6 @@ class Parser:
         return feature
 
     def parse_case_when(self):
-        """Parse CASE WHEN condition THEN value ELSE value END"""
         self.consume("CASE")
         case_node = {"type": "case", "when_then": []}
 
@@ -1090,7 +1264,6 @@ class Parser:
         return case_node
 
     def parse_expression(self, precedence=0):
-        """Parse une expression avec précédence des opérateurs"""
         left = self.parse_primary()
 
         operators = {
@@ -1118,7 +1291,6 @@ class Parser:
         return left
 
     def parse_primary(self):
-        """Parse un élément primaire dans une expression"""
         token = self.peek()
         if not token:
             self.error("Expected expression", None)
@@ -1129,6 +1301,7 @@ class Parser:
             self.consume("RPAREN")
             return expr
 
+        # [PATCH] Vérifier LIB_FUNCTION dans les types de fonctions
         if token["type"] in self.function_types:
             return self.parse_function_call()
 
@@ -1144,7 +1317,6 @@ class Parser:
         return self.parse_literal()
 
     def parse_group_by(self):
-        """Parse group_by(col1, col2, ...)"""
         node = {"type": "group_by", "columns": []}
         self.consume("GROUP_BY")
         self.consume("LPAREN")
@@ -1159,7 +1331,6 @@ class Parser:
         return node
 
     def parse_agg(self):
-        """Parse agg(agg1 = SUM(col), agg2 = AVG(col), ...)"""
         node = {"type": "agg", "aggregations": []}
         self.consume("AGG")
         self.consume("LPAREN")
@@ -1174,9 +1345,7 @@ class Parser:
         return node
 
     def parse_agg_item(self):
-        """Parse nom = FUNCTION(col)"""
         item = {}
-
         item["name"] = self.consume("IDENTIFIER")["value"]
         self.consume("ASSIGN")
 
@@ -1187,7 +1356,6 @@ class Parser:
         return item
 
     def parse_join(self):
-        """Parse join(table, on=condition, type='inner')"""
         node = {"type": "join"}
         self.consume("JOIN")
         self.consume("LPAREN")
@@ -1218,7 +1386,6 @@ class Parser:
         return node
 
     def parse_having(self):
-        """Parse having(condition)"""
         node = {"type": "having", "condition": None}
         self.consume("HAVING")
         self.consume("LPAREN")
@@ -1227,7 +1394,6 @@ class Parser:
         return node
 
     def parse_list(self):
-        """Parse [item1, item2, ...]"""
         items = []
         self.consume("LBRACKET")
 
@@ -1241,7 +1407,6 @@ class Parser:
         return items
 
     def parse_list_item(self):
-        """Parse un élément de liste"""
         token = self.peek()
         if token["type"] == "STRING":
             return self.strip_quotes(self.consume("STRING")["value"])
@@ -1255,7 +1420,6 @@ class Parser:
             return self.consume("IDENTIFIER")["value"]
 
     def parse_if(self):
-        """Parse IF condition [ commands ] ELIF ... ELSE [ commands ]"""
         node = {"type": "if", "branches": []}
         self.consume("IF")
 
@@ -1269,7 +1433,6 @@ class Parser:
         self.consume("RBRACKET")
         node["branches"].append(branch)
 
-
         while self.peek() and self.peek()["type"] == "ELIF":
             self.consume("ELIF")
             branch = {
@@ -1281,7 +1444,6 @@ class Parser:
             self.consume("RBRACKET")
             node["branches"].append(branch)
 
-
         if self.peek() and self.peek()["type"] == "ELSE":
             self.consume("ELSE")
             self.consume("LBRACKET")
@@ -1291,7 +1453,6 @@ class Parser:
         return node
 
     def parse_for(self):
-        """Parse FOR var IN collection [ commands ]"""
         node = {"type": "for", "variable": None, "collection": None, "commands": []}
         self.consume("FOR")
 
@@ -1306,7 +1467,6 @@ class Parser:
         return node
 
     def parse_analyze(self):
-        """Parse ANALYZE target [ operations ] with options"""
         node = {"type": "analyze", "target": None, "operations": [], "options": {}}
         self.consume_any(["ANALYZE", "ANALYSE"])
 
@@ -1323,7 +1483,6 @@ class Parser:
         return node
 
     def parse_analyze_operations(self):
-        """Parse les opérations d'analyse"""
         operations = []
 
         while self.peek() and self.peek()["type"] != "RBRACKET":
@@ -1332,9 +1491,7 @@ class Parser:
             op = {}
 
             if token["type"] == "IDENTIFIER":
-
                 if self.peek(1) and self.peek(1)["type"] == "ASSIGN":
-
                     var_name = self.consume("IDENTIFIER")["value"]
                     self.consume("ASSIGN")
                     expr = self.parse_expression()
@@ -1346,19 +1503,17 @@ class Parser:
                 op["expression"] = expr
                 operations.append(op)
 
-
             if self.peek() and self.peek()["type"] == "COMMA":
                 self.consume("COMMA")
 
         return operations
 
     def parse_with_options(self):
-        """Parse WITH option1=value1, option2=value2"""
         options = {}
         self.consume("WITH")
 
         opt_names = ["SHOW", "FORMAT", "TITLE", "WIDTH", "HEIGHT", "SAVE", "DETAILED"]
-        
+
         opt_name = self.consume_any(opt_names)["value"]
         self.consume("ASSIGN")
         opt_value = self.parse_literal()["value"]
@@ -1374,7 +1529,6 @@ class Parser:
         return options
 
     def parse_block(self):
-        """Parse un bloc de commandes entre crochets"""
         commands = []
 
         while self.peek() and self.peek()["type"] != "RBRACKET":

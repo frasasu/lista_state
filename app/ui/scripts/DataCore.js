@@ -10,6 +10,7 @@ export const DataCore = {
             editorFontSize: 14
         }
     },
+
     update(name, data) {
         this.sessionName = name;
 
@@ -23,12 +24,18 @@ export const DataCore = {
             };
         }
     },
+
     async save() {
+        // On retourne le résultat renvoyé par le backend (save_as) afin que les
+        // appelants puissent vérifier si la sauvegarde a réellement réussi
+        // (le backend renvoie {success:true} ou {error: "..."}).
         return await pywebview.api.save_as(this.payload);
     },
+
     getSettings() {
         return this.payload.settings;
     },
+
     updateSettings(newSettings) {
         this.payload.settings = {
             ...this.payload.settings,
@@ -36,6 +43,7 @@ export const DataCore = {
         };
         this.save();
     },
+
     // ============================================================
     // [NOUVEAU] Méthodes pour la gestion des résultats d'analyse
     // ============================================================
@@ -59,7 +67,6 @@ export const DataCore = {
      * @param {string} analysisName - Nom de l'analyse
      * @returns {Array|null} - Résultats ou null si non trouvés
      */
-
     getResults(analysisName) {
         if (!this.payload.analysis_results) {
             return null;
@@ -150,6 +157,7 @@ export const DataCore = {
             return [];
         }
     },
+
     /**
      * Synchronise les résultats entre le payload local et le backend
      * @returns {Promise<boolean>}
@@ -206,6 +214,8 @@ export const DataCore = {
 
         return stats;
     },
+
+
     /**
      * Exporte les résultats au format JSON
      * @returns {string} - JSON stringifié des résultats
@@ -249,5 +259,6 @@ export const DataCore = {
         this.save();
     }
 };
-//Export par defaut pour la comptabilite
+
+// Export par défaut pour compatibilité
 export default DataCore;
