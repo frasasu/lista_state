@@ -26,4 +26,12 @@ export class LibraryManager {
             }
         });
     }
+
+    async refresh() {
+        await this.loadRegistry();
+        await this.loadInstalled();
+        this.renderLibraries();
+        this.updateLibCount();
+    }
+}
 }
