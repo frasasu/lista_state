@@ -7,12 +7,6 @@ from .simple_dataframe import SimpleDataFrame, to_numeric, is_numeric, ensure_li
 from .stats_calculator import StatsCalculator
 from .vis import Visualizer
 
-# =============================================================================
-# PATCH 1 - Imports pour les librairies
-# =============================================================================
-from .lib_engine import get_engine, LibNotFoundError
-
-
 
 def convert_to_json_serializable(obj):
     """Convertit les types spéciaux en types Python standards pour JSON"""
@@ -49,9 +43,6 @@ class Evaluator:
         # Initialiser les nouveaux modules
         self.stats = StatsCalculator()
         self.viz = Visualizer()
-        
-        # [PATCH 1] Référence au moteur de librairies
-        self.lib_engine = get_engine()
 
         self._refresh_tables()
 
@@ -123,16 +114,9 @@ class Evaluator:
             "timestamp": datetime.now().isoformat()
         })
 
-    # =========================================================================
-    # PATCH 2 - Réinitialisation des librairies au début de evaluate()
-    # =========================================================================
-
     def evaluate(self, ast: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Point d'entrée principal : évalue un programme complet"""
         self.output_messages = []
-
-        # [PATCH 2] Réinitialiser les librairies entre deux runs
-        self.lib_engine.reset_session()
 
         try:
             if ast.get("type") != "dsl_program":
@@ -179,502 +163,8 @@ class Evaluator:
             self.evaluate_summary(command)
         elif cmd_type == "clean":
             self.evaluate_clean(command)
-        # =========================================================================
-        # PATCH 3 - Nouveaux cas USE et LIB_COMMAND
-        # =========================================================================
-        elif cmd_type == "use":
-            self.evaluate_use(command)
-        elif cmd_type == "lib_command":
-            self.evaluate_lib_command(command)
         else:
             self.add_output("error", f"Type de commande inconnu: {cmd_type}", self.current_line)
-
-    # =========================================================================
-    # PATCH 4 - Évaluation de la commande USE
-    # =========================================================================
-
-    def evaluate_use(self, command: Dict[str, Any]):
-        """
-        Évalue une commande USE
-        Ex: Use test_lib
-        """
-        lib_name = command.get("lib_name")
-        
-        self.add_output("info", f"Activation de la librairie '{lib_name}'...", self.current_line)
-        
-        try:
-            manifest = self.lib_engine.activate(lib_name)
-            
-            self.add_output("success", 
-                f"✓ Librairie '{lib_name}' v{manifest.get('version', '?')} activée", 
-                self.current_line)
-            
-            # Ajouter les fonctions et commandes disponibles
-            loaded = self.lib_engine._loaded.get(lib_name, {})
-            functions = list(loaded.get('functions', {}).keys())
-            commands = list(loaded.get('commands', {}).keys())
-            
-            if functions:
-                self.add_output("info", f"Fonctions disponibles: {', '.join(functions)}", self.current_line)
-            if commands:
-                self.add_output("info", f"Commandes disponibles: {', '.join(commands)}", self.current_line)
-                
-        except LibNotFoundError as e:
-            self.add_output("error", str(e), self.current_line)
-
-    # =========================================================================
-    # PATCH 5 - Évaluation de la commande LIB_COMMAND (AVEC SUPPORT lib_command)
-    # =========================================================================
-
-    def evaluate_lib_command(self, command: Dict[str, Any]):
-        """
-        Évalue une commande de librairie
-        Ex: TestNorm data [salaire, age] with alpha=0.05
-        """
-        cmd_name = command.get("command")
-        source = command.get("source")
-        columns = command.get("columns", [])
-        kwargs = command.get("kwargs", {})
-        alias = command.get("alias")
-
-        self.add_output("info", f"Exécution de la commande '{cmd_name}' sur '{source}'...", self.current_line)
-
-        # Récupérer la commande
-        cmd_fn = self.lib_engine.get_command(cmd_name)
-        if cmd_fn is None:
-            self.add_output("error", 
-                f"Commande '{cmd_name}' inconnue ou librairie non activée.\n"
-                f"Ajoutez 'Use <nom_lib>' avant cette commande.\n"
-                f"Librairies actives : {self.lib_engine._active_libs}", 
-                self.current_line)
-            return
-
-        # Récupérer le DataFrame source
-        df = None
-        if source in self.transformed_tables:
-            df = self.transformed_tables[source]
-        elif source in self.current_tables:
-            df = self.current_tables[source]
-        elif source in self.variables:
-            df = self.variables[source]
-        else:
-            self.add_output("error", f"Table '{source}' introuvable. Chargez-la avec Load d'abord.", self.current_line)
-            return
-
-        # Appel de la commande
-        try:
-            result = cmd_fn(
-                df=df,
-                columns=columns,
-                **kwargs
-            )
-
-            # Stocker l'alias si fourni (ex: as reg_result)
-            if alias:
-                if isinstance(result, SimpleDataFrame):
-                    self.transformed_tables[alias] = result
-                    self.current_tables[alias] = result
-                    self.add_output("success", f"Résultat stocké dans '{alias}'", self.current_line)
-                else:
-                    self.variables[alias] = result
-                    self.add_output("success", f"Résultat stocké dans la variable '{alias}'", self.current_line)
-
-            # =========================================================================
-            # NOUVEAU - Structure de résultat spécifique pour les lib_command
-            # =========================================================================
-            lib_result = {
-                "command": cmd_name,
-                "source": source,
-                "columns": columns,
-                "kwargs": kwargs,
-                "alias": alias,
-                "result_type": "dataframe" if isinstance(result, SimpleDataFrame) else "value"
-            }
-
-            # Ajouter le résultat
-            if isinstance(result, SimpleDataFrame):
-                preview = result.head(10).to_dict(orient='records')
-                preview = self._convert_dict_to_json_serializable(preview)
-                
-                lib_result["result"] = result.to_dict(orient='list')
-                lib_result["preview"] = preview
-                lib_result["shape"] = list(result.shape)
-                lib_result["columns_list"] = result.columns
-                lib_result["types"] = [str(type(result[col][0]).__name__) if result[col] and len(result[col]) > 0 and result[col][0] is not None else 'None' 
-                                       for col in result.columns]
-                
-                # Ajouter des statistiques supplémentaires si disponibles
-                if hasattr(result, '_attrs') and result._attrs:
-                    lib_result["attributes"] = result._attrs
-                
-                self.add_output("lib_command", lib_result)
-                
-                # Aussi afficher comme table pour compatibilité
-                self.add_output("table", {
-                    "name": alias or f"{cmd_name}_result",
-                    "source": source,
-                    "columns": result.columns,
-                    "types": lib_result["types"],
-                    "preview": preview,
-                    "shape": list(result.shape),
-                    "row_count": result.shape[0],
-                    "col_count": result.shape[1]
-                })
-            else:
-                # Résultat non-DataFrame (valeur simple, dict, etc.)
-                lib_result["result"] = convert_to_json_serializable(result)
-                self.add_output("lib_command", lib_result)
-
-            self.add_output("success", f"Commande '{cmd_name}' exécutée avec succès", self.current_line)
-
-        except TypeError as e:
-            self.add_output("error", f"Mauvais arguments pour '{cmd_name}' : {e}", self.current_line)
-        except Exception as e:
-            self.add_output("error", {
-                "message": str(e),
-                "traceback": traceback.format_exc()
-            }, self.current_line)
-
-    # =========================================================================
-    # PATCH 6 - Extension de _eval_function() pour les fonctions de lib
-    # =========================================================================
-
-    def _eval_function(self, func_name: str, args: list, kwargs: dict, context: dict):
-        """
-        Évalue une fonction, avec fallback vers les librairies pour les fonctions inconnues.
-        """
-        # Fonctions natives existantes
-        if func_name == "SUM":
-            return sum(args[0]) if args else 0
-        elif func_name == "AVG" or func_name == "MEAN":
-            return sum(args[0]) / len(args[0]) if args and args[0] else 0
-        elif func_name == "COUNT":
-            return len(args[0]) if args else 0
-        elif func_name == "MIN":
-            return min(args[0]) if args else None
-        elif func_name == "MAX":
-            return max(args[0]) if args else None
-        elif func_name == "STD":
-            if args and len(args[0]) > 1:
-                mean = sum(args[0]) / len(args[0])
-                variance = sum((x - mean) ** 2 for x in args[0]) / (len(args[0]) - 1)
-                return math.sqrt(variance)
-            return 0
-        elif func_name == "VAR":
-            if args and len(args[0]) > 1:
-                mean = sum(args[0]) / len(args[0])
-                return sum((x - mean) ** 2 for x in args[0]) / (len(args[0]) - 1)
-            return 0
-        elif func_name == "CORR":
-            if len(args) >= 2:
-                x, y = args[0], args[1]
-                if len(x) > 1 and len(y) > 1:
-                    mean_x = sum(x) / len(x)
-                    mean_y = sum(y) / len(y)
-                    num = sum((xi - mean_x) * (yi - mean_y) for xi, yi in zip(x, y))
-                    den_x = math.sqrt(sum((xi - mean_x) ** 2 for xi in x))
-                    den_y = math.sqrt(sum((yi - mean_y) ** 2 for yi in y))
-                    if den_x * den_y != 0:
-                        return num / (den_x * den_y)
-            return 0
-        elif func_name == "LOG":
-            return [math.log(v) if v > 0 else float('-inf') for v in args[0]] if args else []
-        elif func_name == "EXP":
-            return [math.exp(v) for v in args[0]] if args else []
-        elif func_name == "SQRT":
-            return [math.sqrt(v) if v >= 0 else float('nan') for v in args[0]] if args else []
-        elif func_name == "ABS":
-            return [abs(v) for v in args[0]] if args else []
-        elif func_name == "ROUND":
-            decimals = args[1] if len(args) > 1 else 0
-            return [round(v, decimals) for v in args[0]] if args else []
-
-        # [PATCH 6] Fallback vers les fonctions de librairies
-        lib_fn = self.lib_engine.get_function(func_name)
-        if lib_fn is not None:
-            try:
-                return lib_fn(*args, **kwargs)
-            except Exception as e:
-                raise ValueError(
-                    f"Erreur dans la fonction '{func_name}' (lib) : {e}"
-                ) from e
-
-        return None
-
-    # =========================================================================
-    # PATCH 7 - Évaluation des fonctions de librairie dans les expressions
-    # =========================================================================
-
-    def evaluate_expression(self, expr: Any, df: SimpleDataFrame = None) -> Any:
-        """Évalue une expression mathématique"""
-        if expr is None:
-            return None
-
-        if isinstance(expr, dict):
-            expr_type = expr.get("type")
-
-            if expr_type == "column":
-                col_name = expr.get("value")
-                if df is not None and col_name in df.columns:
-                    return df[col_name]
-                return col_name
-
-            elif expr_type == "number":
-                return expr.get("value", 0)
-
-            elif expr_type == "float":
-                return float(expr.get("value", 0.0))
-
-            elif expr_type == "string":
-                val = expr.get("value", "")
-                try:
-                    val_stripped = val.strip()
-                    if val_stripped and (val_stripped.replace('.', '').replace('-', '').replace('e', '').replace('E', '').isdigit()):
-                        if '.' in val_stripped or 'e' in val_stripped or 'E' in val_stripped:
-                            return float(val_stripped)
-                        else:
-                            return int(val_stripped)
-                except (ValueError, TypeError):
-                    pass
-                return val
-
-            elif expr_type == "boolean":
-                return expr.get("value", False)
-
-            elif expr_type == "null":
-                return None
-
-            elif expr_type == "binary_operation":
-                left = self.evaluate_expression(expr.get("left"), df)
-                right = self.evaluate_expression(expr.get("right"), df)
-                operator = expr.get("operator")
-
-                if df is not None:
-                    if not isinstance(left, list):
-                        left = [left] * len(df)
-                    if not isinstance(right, list):
-                        right = [right] * len(df)
-
-                try:
-                    result = []
-                    for l, r in zip(left, right):
-                        if l is None or r is None:
-                            result.append(None)
-                        else:
-                            l_num = to_numeric(l) if isinstance(l, str) else l
-                            r_num = to_numeric(r) if isinstance(r, str) else r
-
-                            if l_num is None or r_num is None:
-                                result.append(None)
-                            elif operator == "+":
-                                result.append(l_num + r_num)
-                            elif operator == "-":
-                                result.append(l_num - r_num)
-                            elif operator == "*":
-                                result.append(l_num * r_num)
-                            elif operator == "/":
-                                result.append(l_num / r_num if r_num != 0 else float('inf'))
-                            elif operator == "**":
-                                result.append(l_num ** r_num)
-                            elif operator == "%":
-                                result.append(l_num % r_num if r_num != 0 else None)
-                            else:
-                                result.append(None)
-                    return result
-                except Exception as e:
-                    self.add_output("error", f"Erreur dans l'expression: {e}", self.current_line)
-                    return [None] * len(df)
-
-            elif expr_type == "function_call":
-                return self.evaluate_function(expr, df)
-
-            elif expr_type == "case":
-                return self.evaluate_case(expr, df)
-
-        return expr
-
-    # =========================================================================
-    # PATCH 8 - evaluate_function avec support des librairies
-    # =========================================================================
-
-    def evaluate_function(self, func_call: Dict[str, Any], df: SimpleDataFrame = None) -> Any:
-        """Évalue un appel de fonction (natives et librairies)"""
-        name = func_call.get("name")
-        args = func_call.get("arguments", [])
-        over = func_call.get("over")
-        is_lib_function = func_call.get("is_lib_function", False)
-
-        evaluated_args = [self.evaluate_expression(arg, df) for arg in args]
-
-        # Si c'est explicitement une fonction de librairie ou si elle n'est pas dans les natives
-        if is_lib_function or name not in self._get_native_functions():
-            lib_result = self._eval_function(name, evaluated_args, {}, {})
-            if lib_result is not None:
-                return lib_result
-            # Si la fonction n'est pas trouvée dans les librairies, on continue vers les natives
-
-        # Fonctions natives
-        if name == "SUM":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    return sum(valid_num) if valid_num else 0
-                return col
-        elif name == "AVG" or name == "MEAN":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    return sum(valid_num) / len(valid_num) if valid_num else None
-                return col
-        elif name == "MEDIAN":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    if valid_num:
-                        sorted_vals = sorted(valid_num)
-                        n = len(sorted_vals)
-                        mid = n // 2
-                        if n % 2 == 0:
-                            return (sorted_vals[mid-1] + sorted_vals[mid]) / 2
-                        else:
-                            return sorted_vals[mid]
-                return None
-        elif name == "COUNT":
-            if len(evaluated_args) > 0:
-                if isinstance(evaluated_args[0], dict) and evaluated_args[0].get("type") == "star":
-                    return len(df) if df is not None else 0
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    return len([x for x in col if x is not None])
-                return 1 if col is not None else 0
-        elif name == "MIN":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    return min(valid_num) if valid_num else None
-                return col
-        elif name == "MAX":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    return max(valid_num) if valid_num else None
-                return col
-        elif name == "STD":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    if len(valid_num) > 1:
-                        mean = sum(valid_num) / len(valid_num)
-                        variance = sum((x - mean) ** 2 for x in valid_num) / (len(valid_num) - 1)
-                        return math.sqrt(variance)
-                return 0
-        elif name == "VAR":
-            if len(evaluated_args) > 0:
-                col = evaluated_args[0]
-                if isinstance(col, list):
-                    valid = [x for x in col if x is not None and isinstance(to_numeric(x), (int, float))]
-                    valid_num = [to_numeric(x) for x in valid]
-                    if len(valid_num) > 1:
-                        mean = sum(valid_num) / len(valid_num)
-                        return sum((x - mean) ** 2 for x in valid_num) / (len(valid_num) - 1)
-                return 0
-        elif name == "CORR":
-            if len(evaluated_args) >= 2:
-                col1 = evaluated_args[0]
-                col2 = evaluated_args[1]
-                if isinstance(col1, list) and isinstance(col2, list):
-                    pairs = []
-                    for x, y in zip(col1, col2):
-                        if x is not None and y is not None:
-                            x_num = to_numeric(x)
-                            y_num = to_numeric(y)
-                            if isinstance(x_num, (int, float)) and isinstance(y_num, (int, float)):
-                                pairs.append((x_num, y_num))
-
-                    if len(pairs) > 1:
-                        xs = [p[0] for p in pairs]
-                        ys = [p[1] for p in pairs]
-                        mean_x = sum(xs) / len(xs)
-                        mean_y = sum(ys) / len(ys)
-
-                        num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
-                        den_x = math.sqrt(sum((x - mean_x) ** 2 for x in xs))
-                        den_y = math.sqrt(sum((y - mean_y) ** 2 for y in ys))
-
-                        if den_x * den_y != 0:
-                            return num / (den_x * den_y)
-                return 0
-
-        elif name == "LOG":
-            if len(evaluated_args) > 0:
-                val = evaluated_args[0]
-                if isinstance(val, list):
-                    return [math.log(v) if v is not None and v > 0 else float('-inf') for v in val]
-                return math.log(val) if val is not None and val > 0 else float('-inf')
-        elif name == "EXP":
-            if len(evaluated_args) > 0:
-                val = evaluated_args[0]
-                if isinstance(val, list):
-                    return [math.exp(v) if v is not None else float('nan') for v in val]
-                return math.exp(val) if val is not None else float('nan')
-        elif name == "SQRT":
-            if len(evaluated_args) > 0:
-                val = evaluated_args[0]
-                if isinstance(val, list):
-                    return [math.sqrt(v) if v is not None and v >= 0 else float('nan') for v in val]
-                return math.sqrt(val) if val is not None and val >= 0 else float('nan')
-        elif name == "ABS":
-            if len(evaluated_args) > 0:
-                val = evaluated_args[0]
-                if isinstance(val, list):
-                    return [abs(v) if v is not None else None for v in val]
-                return abs(val) if val is not None else None
-        elif name == "ROUND":
-            if len(evaluated_args) >= 1:
-                val = evaluated_args[0]
-                decimals = evaluated_args[1] if len(evaluated_args) > 1 else 0
-                if isinstance(val, list):
-                    return [round(v, decimals) if v is not None else None for v in val]
-                return round(val, decimals) if val is not None else None
-
-        # Dernier fallback vers les librairies (si pas encore trouvé)
-        lib_result = self._eval_function(name, evaluated_args, {}, {})
-        if lib_result is not None:
-            return lib_result
-
-        if over:
-            return self.evaluate_window_function(name, evaluated_args, over, df)
-
-        return evaluated_args[0] if evaluated_args else None
-
-    def _get_native_functions(self) -> set:
-        """Retourne l'ensemble des noms de fonctions natives."""
-        return {
-            'SUM', 'AVG', 'MEAN', 'MEDIAN', 'MODE', 'COUNT', 'MIN', 'MAX',
-            'STD', 'VAR', 'SKEW', 'KURT', 'QUANTILE', 'PERCENTILE', 'CORR',
-            'COV', 'CROSSTAB', 'FREQ', 'TOP', 'ENTROPY', 'RANK', 'ROW_NUMBER',
-            'LOG', 'EXP', 'SQRT', 'ABS', 'ROUND', 'FLOOR', 'CEIL',
-            'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'POWER', 'MOD',
-            'T_TEST', 'T_TEST_INDEPENDENT', 'ANOVA', 'CHI2', 'MANN_WHITNEY',
-            'KRUSKAL', 'KS_TEST', 'ADF_TEST', 'KPSS_TEST', 'ACF', 'PACF',
-            'DECOMPOSE', 'CUSUM', 'SEASONAL_STRENGTH', 'TREND', 'EXPONENTIAL_SMOOTHING'
-        }
-
-    # =========================================================================
-    # TOUTES LES MÉTHODES EXISTANTES
-    # =========================================================================
 
     # ========== COMMANDE LOAD ==========
 
@@ -791,6 +281,7 @@ class Evaluator:
         elif var_df:
             self.variables[alias] = df.copy()
 
+        #preview = df.head(10).to_dict(orient='records')
         preview = df.to_dict(orient='records')
         preview = self._convert_dict_to_json_serializable(preview)
 
@@ -1222,7 +713,7 @@ class Evaluator:
                 if len(data_args) >= 1:
                     prop = data_args[1] if len(data_args) > 1 else 0
                     return self.stats.trimmed_mean(data_args[0], prop)
-            elif name == "MIDRANGE":
+            elif name == "MIDRANG":
                 if data_args and isinstance(data_args[0], list):
                     return self.stats.midrange(data_args[0])
             elif name == "MEDIAN":
@@ -1309,14 +800,6 @@ class Evaluator:
             elif name == "COSINE":
                 if len(data_args) >= 2:
                     return self.stats.cosine_similarity(data_args[0], data_args[1])
-
-            # [PATCH 6] Fonctions de librairies dans STATS
-            else:
-                # Essayer d'utiliser une fonction de librairie
-                try:
-                    return self._eval_function(name, data_args, {}, {})
-                except Exception:
-                    pass
 
         return None
 
@@ -2375,13 +1858,6 @@ class Evaluator:
                     return [round(v, decimals) if v is not None else None for v in val]
                 return round(val, decimals) if val is not None else None
 
-        # =========================================================================
-        # PATCH 6 - Fallback vers les fonctions de librairies
-        # =========================================================================
-        lib_result = self._eval_function(name, evaluated_args, {}, {})
-        if lib_result is not None:
-            return lib_result
-
         if over:
             return self.evaluate_window_function(name, evaluated_args, over, df)
 
@@ -2560,8 +2036,7 @@ class Evaluator:
                             return num / (den_x * den_y)
                 return None
 
-        # Fallback vers les fonctions de librairies
-        return self._eval_function(name, evaluated_args, {}, {})
+        return None
 
     # ========== FONCTIONS UTILITAIRES ==========
 
@@ -2646,8 +2121,6 @@ class Evaluator:
         self.analysis_results.clear()
         self.variables.clear()
         self.output_messages.clear()
-        # [PATCH 2] Réinitialiser les librairies
-        self.lib_engine.reset_session()
 
 
 def evaluate_dsl_code(code: str, datas: Dict[str, Any]) -> Dict[str, Any]:

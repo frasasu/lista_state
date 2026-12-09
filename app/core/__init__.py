@@ -6,6 +6,7 @@ from .simple_dataframe import to_numeric, is_numeric, ensure_list_length
 from .table_importer import TableImporter
 from .stats_calculator import StatsCalculator
 from .vis import Visualizer
+
 from .liblista import (
         get_installed_libs,
         get_registry,
@@ -39,3 +40,8 @@ __all__ = [
     'get_library_info', 'update_library', 'update_all_libraries',
 
 ]
+=======
+
+__all__ = ['Lexer', 'Parser', 'Evaluator', 'evaluate_dsl_code', 'TableImporter',
+           'to_numeric', 'is_numeric', 'ensure_list_length', 'StatsCalculator', 'Visualizer']
+>>>>>>> upstream/master

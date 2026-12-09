@@ -103,37 +103,7 @@ class SimpleDataFrame:
 
         self._data[col] = values
 
-    # =========================================================================
-    # NOUVELLE MÉTHODE get_column
-    # =========================================================================
-
-    def get_column(self, col: str) -> List:
-        """
-        Retourne les valeurs d'une colonne.
-        
-        Args:
-            col: Nom de la colonne
-            
-        Returns:
-            Liste des valeurs de la colonne, ou liste vide si la colonne n'existe pas
-        """
-        return self._data.get(col, [])
-
-    def get_columns(self, cols: List[str]) -> Dict[str, List]:
-        """
-        Retourne plusieurs colonnes.
-        
-        Args:
-            cols: Liste des noms de colonnes
-            
-        Returns:
-            Dictionnaire {colonne: valeurs}
-        """
-        return {col: self._data.get(col, []) for col in cols}
-
-    # =========================================================================
-    # FONCTIONS DE NETTOYAGE DES DONNÉES
-    # =========================================================================
+    # ========== FONCTIONS DE NETTOYAGE DES DONNÉES ==========
 
     def drop_na(self, columns: Optional[List[str]] = None, how: str = 'any', thresh: Optional[int] = None) -> 'SimpleDataFrame':
         """
@@ -166,7 +136,7 @@ class SimpleDataFrame:
 
         return self.filter(mask)
 
-    def fill_na(self, value: Any = None, method: Optional[str] = None, columns: Optional[List[str]] = None) -> 'SimpleDataFrame':
+    def fill_na(self,value: Any = None, method: Optional[str] = None, columns: Optional[List[str]] = None) -> 'SimpleDataFrame':
         """
         Remplit les valeurs manquantes.
 
@@ -275,6 +245,7 @@ class SimpleDataFrame:
             result[col] = [values[i] for i in indices_to_keep]
 
         return SimpleDataFrame(result)
+
 
     def replace(self, to_replace: Any, value: Any, columns: Optional[List[str]] = None) -> 'SimpleDataFrame':
         """
@@ -550,6 +521,9 @@ class SimpleDataFrame:
                     new_col.append(1 if str(v) == val else 0)
             result[col_name] = new_col
 
+        # Optionnel: supprimer la colonne originale
+        # result = result.drop([column])
+
         return result
 
     def label_encode(self, column: str, prefix: Optional[str] = None) -> 'SimpleDataFrame':
@@ -667,12 +641,6 @@ class SimpleDataFrame:
             result[col] = stats
 
         return result
-
-    def get_column_values(self, col: str) -> List:
-        """
-        Alias pour get_column. Retourne les valeurs d'une colonne.
-        """
-        return self.get_column(col)
 
     # ========== MÉTHODES EXISTANTES ==========
 
@@ -1021,6 +989,8 @@ def ensure_list_length(value: Any, expected_length: int) -> List:
         return value
     if len(value) == 1:
         return value * expected_length
-    if len(value) > expected_length: 
+    if len(value) > expected_length:
         return value[:expected_length]
     return value + [None] * (expected_length - len(value))
+
+
