@@ -122,4 +122,29 @@ export class LibraryManager {
             this.libCount.textContent = `${count} librairies disponibles`;
         }
     }
+
+    async executeCommand() {
+        if (this.isProcessing) return;
+        
+        const input = this.chatInput.value.trim();
+        if (!input) return;
+        
+        this.addMessage('user', input);
+        this.chatInput.value = '';
+        
+        this.isProcessing = true;
+        this.chatInput.disabled = true;
+        this.setButtonsDisabled(true);
+        
+        try {
+            await this.processCommand(input);
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur: ${error.message}`, 'error');
+        } finally {
+            this.isProcessing = false;
+            this.chatInput.disabled = false;
+            this.setButtonsDisabled(false);
+            this.chatInput.focus();
+        }
+    }
 }
