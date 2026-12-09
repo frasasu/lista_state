@@ -10,4 +10,11 @@ export class LibraryManager {
 
         this.init();
     }
+
+    async init() {
+        window.addEventListener("pywebviewready", async() => {
+            await this.refresh();
+        });
+        this.setupEventListeners();
+    }
 }
