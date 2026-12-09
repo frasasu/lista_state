@@ -48,4 +48,17 @@ export class LibraryManager {
             this.addMessage('system', `⚠️ Erreur de connexion au registre: ${error.message}`);
         }
     }
+    async loadInstalled() {
+        try {
+            const result = await pywebview.api.get_installed_libs();
+            if (result && result.success) {
+                this.installedLibs = result.libs || [];
+            } else {
+                this.installedLibs = [];
+            }
+        } catch (error) {
+            console.error('Erreur chargement librairies installées:', error);
+            this.installedLibs = [];
+        }
+    }
 }
