@@ -524,4 +524,28 @@ export class LibraryManager {
         }
     }
 
+        showHelp() {
+        const help = `
+📚 **Commandes disponibles:**
+
+• \`install <nom>\` - Installer une librairie
+• \`install <nom> --force\` ou \`-f\` - Forcer la réinstallation
+• \`list\` ou \`ls\` - Lister les librairies installées
+• \`search <terme>\` - Rechercher des librairies
+• \`info <nom>\` - Voir les détails d'une librairie
+• \`remove <nom>\` - Désinstaller une librairie
+• \`update <nom>\` - Mettre à jour une librairie
+• \`update-all\` - Mettre à jour toutes les librairies
+• \`help\` ou \`?\` - Afficher cette aide
+
+💡 **Exemples:**
+  install test_lib
+  install test_lib --force
+  install test_lib -f
+  search data
+  info stats
+        `;
+        this.addMessage('bot', help, 'info');
+    }
+
 }
