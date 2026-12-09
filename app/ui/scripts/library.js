@@ -486,4 +486,42 @@ export class LibraryManager {
         }
     }
 
+    async cmdUpdateAll() {
+        this.addMessage('bot', '🔄 Mise à jour de toutes les librairies...', 'info');
+        this.setButtonsDisabled(true);
+        
+        try {
+            const result = await pywebview.api.update_all_libraries();
+            if (result && result.success) {
+                const updated = result.updated || [];
+                await this.loadInstalled();
+                this.renderLibraries();
+                
+                if (updated.length > 0) {
+                    this.addMessage('bot', `✅ ${updated.length} librairie(s) mises à jour avec succès.`, 'success');
+                    for (const name of updated) {
+                        this.addMessage('bot', `  • ${name}`, 'info');
+                    }
+                } else {
+                    this.addMessage('bot', '📭 Aucune librairie à mettre à jour.', 'info');
+                }
+                if (result.messages) {
+                    for (const msg of result.messages) {
+                        if (msg.type === 'success' || msg.type === 'info') {
+                            this.addMessage('bot', msg.content, msg.type);
+                        }
+                    }
+                }
+            } else {
+                this.addMessage('bot', `❌ Erreur: ${result?.error || 'Échec de la mise à jour'}`, 'error');
+            }
+        } catch (error) {
+            this.addMessage('bot', `❌ Erreur lors de la mise à jour: ${error.message}`, 'error');
+        } finally {
+            this.setButtonsDisabled(false);
+            await this.loadInstalled();
+            this.renderLibraries();
+        }
+    }
+
 }
